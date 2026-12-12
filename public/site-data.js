@@ -8,8 +8,9 @@ window.SITE = {
   // ===== 방 꾸미기 =====
   // 색은 '#' + 6자리 코드로 적어요. (예: '#f4e6d1') 색 코드는 구글에 "color picker" 검색하면 고를 수 있어요.
   room: {
-    wallPattern: 'stripe',          // 벽지 무늬: 'stripe'(세로 줄) / 'check'(체크) / 'dots'(물방울) / 'flower'(작은 꽃) / 'plain'(무늬 없음)
-    wallColors: ['#f4e6d1', '#efdcc2'], // 벽지 바탕색 두 가지 (줄무늬·체크에 번갈아 쓰여요)
+    wallPattern: 'wood',            // 벽지 무늬: 'wood'(나무 판자) / 'stripe'(세로 줄) / 'check'(체크) / 'dots'(물방울) / 'flower'(작은 꽃) / 'plain'(무늬 없음)
+    wallColors: ['#6e4630', '#5f3c29'], // 벽지 바탕색 두 가지 (나무 판자·줄무늬·체크에 번갈아 쓰여요)
+    wallImage: '',                   // 직접 고른 벽지 그림을 쓰고 싶으면 public/img/ 폴더에 올리고 'img/파일이름.jpg' 처럼 적어요 (비우면 위 무늬 사용)
     wallAccent: '#c9704f',           // 벽지 점·꽃 색
     floor: '#c38a58',                // 마룻바닥 색
     curtain: '#8c3f3a',              // 커튼 색

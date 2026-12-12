@@ -545,10 +545,35 @@ const paper = canvasTex(512, 320, (g, w, h) => {
   if (pat === 'check') { g.fillStyle = W2; g.globalAlpha = 0.6; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 32, h); for (let y = 0; y < h; y += 64) g.fillRect(0, y, w, 32); g.globalAlpha = 1; }
   g.fillStyle = WA; g.globalAlpha = pat === 'dots' ? 0.45 : 0.25;
   if (pat === 'stripe' || pat === 'dots') for (let x = 16; x < w; x += 64) for (let y = 20; y < h; y += 40) { g.beginPath(); g.arc(x + ((y / 40) % 2) * 32, y, pat === 'dots' ? 6 : 3, 0, 7); g.fill(); }
+  if (pat === 'wood') {
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const pw = 48;
+    for (let x = 0; x < w; x += pw) {
+      const base = (x / pw) % 2 ? W2 : W1;
+      g.fillStyle = shade(base, (rnd() - 0.5) * 0.04); g.fillRect(x, 0, pw, h);
+      for (let k = 0; k < 9; k++) {
+        const gx = x + 4 + rnd() * (pw - 8);
+        g.strokeStyle = shade(base, -0.05 - rnd() * 0.05); g.globalAlpha = 0.35 + rnd() * 0.3; g.lineWidth = 0.8 + rnd() * 1.2;
+        g.beginPath(); g.moveTo(gx, 0);
+        for (let y = 0; y <= h; y += 20) g.lineTo(gx + Math.sin(y * 0.03 + k) * (1 + rnd() * 1.5), y);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      if (rnd() < 0.5) { const ky = rnd() * h; g.fillStyle = shade(base, -0.1); g.beginPath(); g.ellipse(x + pw / 2, ky, 4, 7, 0, 0, 7); g.fill(); }
+      g.fillStyle = shade(base, -0.22); g.fillRect(x, 0, 2, h);
+      g.fillStyle = shade(base, 0.08); g.fillRect(x + 2, 0, 1, h);
+    }
+  }
   if (pat === 'flower') { g.globalAlpha = 0.5; for (let x = 32; x < w; x += 64) for (let y = 30; y < h; y += 64) { const cx = x + ((y / 64) % 2) * 32; for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.beginPath(); g.arc(cx + Math.cos(a) * 6, y + Math.sin(a) * 6, 4, 0, 7); g.fill(); } g.fillStyle = W2; g.beginPath(); g.arc(cx, y, 3, 0, 7); g.fill(); g.fillStyle = WA; } }
   g.globalAlpha = 1;
 });
 paper.wrapS = paper.wrapT = THREE.RepeatWrapping; paper.repeat.set(1.75, 2);
+if (typeof ROOM.wallImage === 'string' && /^(img\/|https:\/\/)[^"'<>]+$/.test(ROOM.wallImage)) {
+  new THREE.TextureLoader().load(ROOM.wallImage, t => {
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(ROOM.wallImageRepeat || 4, (ROOM.wallImageRepeat || 4) * 0.7); t.anisotropy = 4;
+    wallMat.map = t; wallMat.needsUpdate = true;
+  });
+}
 const wallMat = mat(0xffffff, { map: paper });
 const back = box(14.3, 10, 0.3, wallMat, 3, 5, -4.15); back.castShadow = false;
 const left = box(0.3, 10, 14.3, wallMat, -4.15, 5, 3); left.castShadow = false;

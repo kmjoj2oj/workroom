@@ -144,6 +144,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 .adult p{margin:0;color:var(--soft);font-size:15px}
 .sample{font-size:13px;color:var(--soft);margin:0}
 .pcfolder{align-items:center;text-align:center}
+.frame.go{cursor:pointer}.frame.go:hover{filter:brightness(1.05)}
 .pcfolder svg{width:96px;height:78px;margin:10px auto 0}
 .trashcard .ph{background-image:repeating-linear-gradient(35deg,transparent 0 18px,rgba(120,90,60,.08) 18px 20px)}
 </style>
@@ -161,7 +162,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   const SITE = window.SITE;
   // 이미지 목록(assets-data.js)을 캐릭터에 연결해요. site-data.js 의 id 로 찾아요.
   const ASSETS = window.ASSETS || {};
-  SITE.characters.forEach(c => {
+  [...SITE.characters, ...(SITE.hidden || [])].forEach(c => {
     const a = c.id && ASSETS[c.id];
     if (!a) return;
     const base = 'img/c/' + c.id + '/';
@@ -174,6 +175,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   const ratios = ['3/4','1/1','2/3','4/5','3/4','1/1'];
   const works = platforms.map(p => SITE.characters.filter(c => c.platform === p.name));
   const trash = SITE.trash.map(t => Object.assign({tags: ['휴지통'], intro: t.memo}, t));
+  const hiddenW = SITE.hidden.map(t => Object.assign({tags: ['미공개'], intro: t.memo}, t));
   const hidden = SITE.hidden;
   const safeUrl = u => (typeof u === 'string' && /^(https:\/\/|\/|models\/|img\/)/.test(u)) ? u : '';
   const pic = (u, bg, label, ratio) => safeUrl(u) ? `<img class="ph" src="${esc(safeUrl(u))}" alt="${esc(label)}" loading="lazy" style="aspect-ratio:${ratio};object-fit:cover">` : `<div class="ph" style="aspect-ratio:${ratio};background:${bg};display:grid;place-items:center">${esc(label)}</div>`;
@@ -232,7 +234,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
     return `<div class="panel">
       <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button>
       <h2 class="jua">미공개 캐릭터</h2><span class="muted">${hidden.length}명</span></div>
-      <div class="frames">${hidden.map((h, i) => `<figure class="frame" style="margin:0;transform:rotate(${[-1.2, 0.8, -0.4, 1.1][i % 4]}deg)">
+      <div class="frames">${hidden.map((h, i) => `<figure class="frame${h.assets && h.assets.length ? ' go' : ''}"${h.assets && h.assets.length ? ` data-go="hidden-${i + 1}" role="button" tabindex="0" aria-label="${esc(h.name)} 에셋 보기"` : ''} style="margin:0;transform:rotate(${[-1.2, 0.8, -0.4, 1.1][i % 4]}deg)">
         <div class="wood"><div class="matte">${pic(h.image, tints[i % tints.length], '그림 자리', '4/5').replace('class="ph"', 'class="art ph"')}</div></div>
         <figcaption class="tag"><b class="jua">${esc(h.name)}</b>${esc(h.memo)}</figcaption></figure>`).join('')}</div>
     </div>`;
@@ -259,15 +261,17 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   }
 
   function workView(fi, wi, fromTrash) {
-    const p = fromTrash ? {name: '휴지통'} : platforms[fi], w = fromTrash ? trash[wi] : works[fi][wi];
-    const backHash = fromTrash ? 'trash' : 'folder-' + (fi + 1), backLabel = fromTrash ? '휴지통' : p.name;
-    const chat = fromTrash ? '' : safeUrl(w.link || p.link);
+    const isH = fromTrash === 'hidden';
+    const p = isH ? {name: '미공개'} : fromTrash ? {name: '휴지통'} : platforms[fi], w = isH ? hiddenW[wi] : fromTrash ? trash[wi] : works[fi][wi];
+    const backHash = isH ? 'hidden' : fromTrash ? 'trash' : 'folder-' + (fi + 1), backLabel = isH ? '미공개 캐릭터' : fromTrash ? '휴지통' : p.name;
+    if (isH) fromTrash = false;
+    const chat = fromTrash || isH ? '' : safeUrl(w.link || p.link);
     const n = (w.assets && w.assets.length) || 0;
     return `<div class="panel">
       <button class="back jua" type="button" data-go="${backHash}" style="align-self:flex-start">← ${esc(backLabel)}</button>
       <div class="hero">${pic(w.image, fromTrash ? '#e9e1d6' : tints[wi % tints.length], '대표 이미지', '4/5')}
         <div><h2 class="jua">${esc(w.name)}</h2>
-        <div class="tags">${fromTrash ? '' : `<span>${esc(p.name)}</span>`}${(w.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+        <div class="tags">${fromTrash || isH ? '' : `<span>${esc(p.name)}</span>`}${(w.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
         <p style="margin:0;color:#5c4434">${esc(w.intro || '')}</p>
         <div class="row">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : ''}<a class="btn line jua" href="#assets">↓ ${fromTrash ? '남은 ' : ''}에셋 보기</a></div></div></div>
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px">
@@ -463,9 +467,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
       sheet.innerHTML = pcCatView();
     } else if (h === 'trash') {
       sheet.innerHTML = trashView();
-    } else if (((m = h.match(/^work-(\d)-(\d+)$/)) && works[m[1] - 1] && works[m[1] - 1][m[2] - 1]) || ((m = h.match(/^trash-(\d+)$/)) && trash[m[1] - 1])) {
-      const isT = h.startsWith('trash'), fi = isT ? 0 : m[1] - 1, wi = isT ? m[1] - 1 : m[2] - 1, w = isT ? trash[wi] : works[fi][wi], list = w.assets || [], total = list.length;
-      sheet.innerHTML = workView(fi, wi, isT);
+    } else if (((m = h.match(/^work-(\d)-(\d+)$/)) && works[m[1] - 1] && works[m[1] - 1][m[2] - 1]) || ((m = h.match(/^trash-(\d+)$/)) && trash[m[1] - 1]) || ((m = h.match(/^hidden-(\d+)$/)) && hiddenW[m[1] - 1])) {
+      const isT = h.startsWith('trash'), isHd = h.startsWith('hidden-'), fi = isT || isHd ? 0 : m[1] - 1, wi = isT || isHd ? m[1] - 1 : m[2] - 1, w = isHd ? hiddenW[wi] : isT ? trash[wi] : works[fi][wi], list = w.assets || [], total = list.length;
+      sheet.innerHTML = workView(fi, wi, isHd ? 'hidden' : isT);
       const mas = document.getElementById('mas'), more = document.getElementById('more');
       const setList = cur => {
         if (io) { io.disconnect(); io = null; }

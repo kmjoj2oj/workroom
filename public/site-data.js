@@ -4,6 +4,19 @@
 window.SITE = {
   title: '작업실 이름',
   postype: 'https://www.postype.com',
+
+  // ===== 방 꾸미기 =====
+  // 색은 '#' + 6자리 코드로 적어요. (예: '#f4e6d1') 색 코드는 구글에 "color picker" 검색하면 고를 수 있어요.
+  room: {
+    wallPattern: 'stripe',          // 벽지 무늬: 'stripe'(세로 줄) / 'check'(체크) / 'dots'(물방울) / 'flower'(작은 꽃) / 'plain'(무늬 없음)
+    wallColors: ['#f4e6d1', '#efdcc2'], // 벽지 바탕색 두 가지 (줄무늬·체크에 번갈아 쓰여요)
+    wallAccent: '#c9704f',           // 벽지 점·꽃 색
+    floor: '#c38a58',                // 마룻바닥 색
+    curtain: '#8c3f3a',              // 커튼 색
+    windowFrame: '#5c3b26',          // 창틀 색
+    beam: '#8a5a3b',                 // 벽 아래 걸레받이·나무 기둥 색
+    sign: '#a8754b'                  // 위쪽 나무 간판 색
+  },
   platforms: [
     { name: '크랙', back: '#d9963f', front: '#f2c46d', link: '' },
     { name: '케이브덕', back: '#5f8fc6', front: '#8db6e2', link: '' },

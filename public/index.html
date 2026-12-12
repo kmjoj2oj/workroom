@@ -836,7 +836,7 @@ const book2 = new THREE.Group(); book2.position.set(0.42, 0.62, 0.32); book2.rot
 box(0.56, 0.06, 0.42, 0x3f5a4a, 0, 0.03, 0, book2);
 box(0.52, 0.05, 0.38, 0xfff6e8, 0.01, 0.065, 0, book2);
 for (let i = 0; i < 6; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.007, 6, 12), mat(0xd8b45c, { metalness: 0.6, roughness: 0.3 })); ring.position.set(-0.27, 0.06, -0.15 + i * 0.06); ring.rotation.y = Math.PI / 2; book2.add(ring); }
-const askTex = canvasTex(128, 96, (g, w, h) => { g.fillStyle = '#fff6e8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a5236'; g.font = 'bold 40px sans-serif'; g.fillText('ASK', 18, 62); g.fillStyle = '#d98c95'; g.fillRect(18, 72, 92, 4); });
+const askTex = canvasTex(256, 192, (g, w, h) => { g.fillStyle = '#fff6e8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a5236'; g.font = 'bold 50px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('(´▽`ʃ♡ƪ)', w / 2, h / 2 - 6); g.fillStyle = '#d98c95'; g.fillRect(40, h / 2 + 30, w - 80, 6); });
 const askLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.MeshBasicMaterial({ map: askTex })); askLabel.rotation.x = -Math.PI / 2; askLabel.position.set(0.02, 0.092, 0); book2.add(askLabel);
 const kotGlow = new THREE.PointLight(0xffb070, 0.8, 2.2, 2); kotGlow.position.set(0, 0.25, 0); kot.add(kotGlow);
 

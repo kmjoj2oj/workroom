@@ -136,6 +136,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 .btn.line{background:none;border:2px solid #7a5236;color:#7a5236}
 .masonry{columns:3 200px;column-gap:14px}
 .masonry .ph{break-inside:avoid;margin-bottom:14px;display:block;width:100%}
+.masonry img.ph{height:auto;cursor:zoom-in;background:#f3e3cc}
+.gtabs{display:flex;flex-wrap:wrap;gap:8px}
+.gtabs button{border:2px solid #e3cdb0;background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;min-height:40px;font-size:15px}
+.gtabs button[aria-pressed="true"]{background:#7a5236;border-color:#7a5236;color:#fff6e8}
 .adult{background:#fff;border:2px solid #efe0cb;border-radius:20px;padding:16px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
 .adult p{margin:0;color:var(--soft);font-size:15px}
 .sample{font-size:13px;color:var(--soft);margin:0}
@@ -151,9 +155,20 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 </script>
 
 <script src="site-data.js"></script>
+<script src="assets-data.js"></script>
 <script>
 {
   const SITE = window.SITE;
+  // 이미지 목록(assets-data.js)을 캐릭터에 연결해요. site-data.js 의 id 로 찾아요.
+  const ASSETS = window.ASSETS || {};
+  SITE.characters.forEach(c => {
+    const a = c.id && ASSETS[c.id];
+    if (!a) return;
+    const base = 'img/c/' + c.id + '/';
+    c.groups = a.groups.map(g => ({ name: g.name, items: g.items.map(([f, label, w, h]) => ({ full: base + f, thumb: base + 't/' + f, label, w, h })) }));
+    c.assets = c.groups.flatMap(g => g.items);
+    if (!c.image && c.assets.length) c.image = c.cover ? base + 't/' + c.cover : c.assets[0].thumb;
+  });
   const platforms = SITE.platforms;
   const tints = ['#f6e3d3','#e3ecdd','#e2e8f1','#f8ebc9','#f3dde0','#ece3f4'];
   const ratios = ['3/4','1/1','2/3','4/5','3/4','1/1'];
@@ -236,8 +251,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   function tiles(list, from, to) {
     let h = '';
     for (let i = from; i < to; i++) {
-      const u = list ? safeUrl(list[i]) : '';
-      h += u ? `<img class="ph" src="${esc(u)}" alt="에셋 ${i + 1}" loading="lazy">` : `<div class="ph" style="aspect-ratio:${ratios[i % ratios.length]};background:${tints[(i * 5) % tints.length]}">에셋 ${i + 1}</div>`;
+      const it = list && list[i], obj = it && typeof it === 'object';
+      const u = it ? safeUrl(obj ? it.thumb : it) : '';
+      h += u ? `<img class="ph zoom" src="${esc(u)}" alt="${esc(obj && it.label ? it.label : '에셋 ' + (i + 1))}" loading="lazy" data-full="${esc(safeUrl(obj ? it.full : it))}"${obj && it.w ? ` width="${+it.w}" height="${+it.h}"` : ''}>` : `<div class="ph" style="aspect-ratio:${ratios[i % ratios.length]};background:${tints[(i * 5) % tints.length]}">에셋 ${i + 1}</div>`;
     }
     return h;
   }
@@ -256,7 +272,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
         <div class="row">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : ''}<a class="btn line jua" href="#assets">↓ ${fromTrash ? '남은' : '미공개'} 에셋 보기</a></div></div></div>
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px">
         <div class="row" style="justify-content:space-between"><h3 class="jua" style="margin:0;font-size:26px">미공개 에셋</h3><span class="muted">${n ? n + '장 · 내리면 계속 나와요' : '아직 올린 에셋이 없어요'}</span></div>
-        <div class="masonry" id="mas">${n ? tiles(w.assets, 0, Math.min(n, 12)) : ''}</div>
+        ${w.groups && w.groups.length > 1 ? `<div class="gtabs jua" role="group" aria-label="인물별로 보기"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${w.groups.map((g, gi) => `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`).join('')}</div>` : ''}
+        <div class="masonry" id="mas"></div>
         <div id="more" class="muted" style="text-align:center">${n > 12 ? '더 불러오는 중…' : ''}</div>
         <div class="adult"><p>이 캐릭터의 성인 에셋은 포스타입에서 성인인증 후 볼 수 있어요.</p><a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(SITE.postype) || 'https://www.postype.com')}" target="_blank" rel="noopener">포스타입 바로가기</a></div>
       </section>
@@ -378,6 +395,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   });
 
   sheet.addEventListener('click', async e => {
+    const z = e.target.closest('[data-full]');
+    if (z) { window.WR.openImage(z.dataset.full); return; }
+    const gb = e.target.closest('[data-grp]');
+    if (gb) { gb.parentNode.querySelectorAll('[data-grp]').forEach(b => b.setAttribute('aria-pressed', String(b === gb))); window.WR.setGroup(+gb.dataset.grp); return; }
     const g = e.target.closest('[data-go]');
     if (g) { location.hash = g.dataset.go; return; }
     const a = e.target.closest('a[href="#assets"]');
@@ -445,16 +466,25 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
     } else if (((m = h.match(/^work-(\d)-(\d+)$/)) && works[m[1] - 1] && works[m[1] - 1][m[2] - 1]) || ((m = h.match(/^trash-(\d+)$/)) && trash[m[1] - 1])) {
       const isT = h.startsWith('trash'), fi = isT ? 0 : m[1] - 1, wi = isT ? m[1] - 1 : m[2] - 1, w = isT ? trash[wi] : works[fi][wi], list = w.assets || [], total = list.length;
       sheet.innerHTML = workView(fi, wi, isT);
-      let shown = Math.min(total, 12);
       const mas = document.getElementById('mas'), more = document.getElementById('more');
-      if (total > shown) io = new IntersectionObserver(es => {
-        if (!es[0].isIntersecting) return;
-        const next = Math.min(total, shown + 9);
-        mas.insertAdjacentHTML('beforeend', tiles(list, shown, next));
-        shown = next;
-        if (shown >= total) { more.textContent = '여기까지예요!'; io.disconnect(); }
-      }, {root: sheet, rootMargin: '300px'});
-      if (io) io.observe(more);
+      const setList = cur => {
+        if (io) { io.disconnect(); io = null; }
+        let shown = Math.min(cur.length, 12);
+        mas.innerHTML = tiles(cur, 0, shown);
+        more.textContent = cur.length > shown ? '더 불러오는 중…' : '';
+        if (cur.length > shown) {
+          io = new IntersectionObserver(es => {
+            if (!es[0].isIntersecting) return;
+            const next = Math.min(cur.length, shown + 9);
+            mas.insertAdjacentHTML('beforeend', tiles(cur, shown, next));
+            shown = next;
+            if (shown >= cur.length) { more.textContent = '여기까지예요!'; io.disconnect(); }
+          }, {root: sheet, rootMargin: '300px'});
+          io.observe(more);
+        }
+      };
+      setList(total ? list : []);
+      window.WR.setGroup = gi => setList(gi < 0 ? list : w.groups[gi].items);
     } else if (h === 'assets') {
       return;
     } else {
@@ -465,7 +495,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   }
   addEventListener('hashchange', route);
   addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || !document.getElementById('lightbox').hidden) return;
     if (drawer.classList.contains('on')) openMenu(false);
     else if (sheet.classList.contains('on')) location.hash = '';
   });

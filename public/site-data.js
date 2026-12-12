@@ -37,9 +37,18 @@ window.SITE = {
     { name: '유니챗', back: '#5f9a5a', front: '#8fc08a', link: '' }
   ],
   // 공개 캐릭터: platform 은 위 platforms 의 이름과 똑같이 적어요
+  // id 는 이미지 폴더 이름이에요 (img/c/아이디/). 바꾸지 마세요.
+  // intro(한 줄 소개)·link(대화 링크)·tags 만 채우면 돼요. cover: '003.webp' 처럼 적으면 그 그림이 대표 이미지가 돼요.
   characters: [
-    { platform: '크랙', name: '예시 캐릭터 1', tags: ['로맨스', '일상'], intro: '여기에 캐릭터 소개를 한두 줄로 적어요.', image: '', link: '', assets: [] },
-    { platform: '케이브덕', name: '예시 캐릭터 2', tags: ['판타지'], intro: '성격, 관계, 대화 분위기 같은 것들요.', image: '', link: '', assets: [] }
+    { platform: '크랙', name: '기강현', id: 'gigh', tags: [], intro: '', link: '' },
+    { platform: '크랙', name: '두현', id: 'duhyeon', tags: [], intro: '', link: '' },
+    { platform: '크랙', name: '산타', id: 'santa', tags: [], intro: '', link: '' },
+    { platform: '크랙', name: '이히스', id: 'ihis', tags: [], intro: '', link: '' },
+    { platform: '크랙', name: '차유정', id: 'chayujeong', tags: [], intro: '', link: '' },
+    { platform: '크랙', name: '캔디팟', id: 'candypot', tags: [], intro: '', link: '' },
+    { platform: '크랙', name: '허니팟', id: 'honeypot', tags: [], intro: '', link: '' },
+    { platform: '크랙', name: '허은성', id: 'heoeunseong', tags: [], intro: '', link: '' },
+    { platform: '크랙', name: '한진', id: 'hanjin', tags: [], intro: '', link: '' },
   ],
   // 미공개 캐릭터 (액자 전시실): 그림 + 짧은 메모
   hidden: [

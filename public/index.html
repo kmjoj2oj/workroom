@@ -478,9 +478,9 @@ function resize() {
   const w = innerWidth, h = innerHeight, a = w / h;
   renderer.setSize(w, h, false);
   camera.aspect = a;
-  if (a < 0.8) { camera.fov = 70; camBase.set(1.9, 5.3, 9.1); camLook.set(-0.6, 2.1, -2.6); }
-  else if (a < 1.3) { camera.fov = 59; camBase.set(3.1, 5.5, 8.9); camLook.set(0.5, 2.0, -2.6); }
-  else { camera.fov = 52; camBase.set(4.1, 5.6, 8.7); camLook.set(0.85, 1.9, -2.5); }
+  if (a < 0.8) { camera.fov = 64; camBase.set(1.9, 5.3, 9.1); camLook.set(-0.6, 2.1, -2.6); }
+  else if (a < 1.3) { camera.fov = 51; camBase.set(3.1, 5.5, 8.9); camLook.set(0.5, 2.0, -2.6); }
+  else { camera.fov = 45; camBase.set(4.1, 5.6, 8.7); camLook.set(0.95, 1.85, -2.5); }
   camera.position.copy(camBase).add(camOff); camera.lookAt(camLook);
   camera.updateProjectionMatrix();
 }
@@ -592,7 +592,7 @@ const rainCanvas = document.createElement('canvas'); rainCanvas.width = RW; rain
 const rg = rainCanvas.getContext('2d');
 const drops = Array.from({ length: 130 }, () => ({ x: Math.random() * RW, y: Math.random() * RH, v: 160 + Math.random() * 160, l: 10 + Math.random() * 16 }));
 const rainTex = new THREE.CanvasTexture(rainCanvas); rainTex.colorSpace = THREE.SRGBColorSpace;
-const NIGHT = { hemi: [0xd9c2a8, 0.4], key: [0x8fa6d8, 0.5], moon: 0.9, lamp: 11, wall: 2.2, exp: 0.92 };
+const NIGHT = { hemi: [0xfff0dc, 0.6], key: [0xffe6c8, 0.55], moon: 0.6, lamp: 12, wall: 2.6, exp: 1.02 };
 const SEASONS = {
   spring: { label: '봄', win: ['#16183a', '#47507e'], hill: 'rgba(28,24,52,.92)', tree: '#e9a6c2', fx: 'petal', n: 70, quilt: ['#f2c4cf', 'rgba(190,100,130,.35)'], glow: 0x9fb0ff },
   summer: { label: '여름', win: ['#0f1c30', '#2c4f6e'], hill: 'rgba(14,26,34,.92)', tree: '#2f5a44', fx: 'rain', n: 150, quilt: ['#cfe3d6', 'rgba(70,120,100,.35)'], glow: 0x8fb0ff },
@@ -675,7 +675,7 @@ for (const x of [WX + WW / 2 + 1.5]) {
   const sc = new THREE.Group(); sc.position.set(x, 4.3, -3.9); scene.add(sc);
   box(0.12, 0.4, 0.12, 0x5c3b26, 0, 0, 0.05, sc);
   const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.32, 16, 1, true), mat(0xf6d28b, { emissive: 0xffb45e, emissiveIntensity: 1.2, side: THREE.DoubleSide })); sh.position.set(0, 0.3, 0.22); sc.add(sh);
-  const l = new THREE.PointLight(0xffb46b, 3, 0, 2); l.position.set(0, 0.25, 0.4); sc.add(l);
+  const l = new THREE.PointLight(0xffd6a6, 3, 0, 2); l.position.set(0, 0.25, 0.4); sc.add(l);
   sconces.push(l);
 }
 document.getElementById('mood').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) setSeason(b.dataset.m, true); });
@@ -714,7 +714,7 @@ bookStack(1.0, -0.35, 5, 1); bookStack(1.0, 0.2, 3, 4); bookStack(-1.25, -0.4, 4
 const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.18, 16), mat(0xfff6e8)); mug.position.set(-0.65, 1.37, 0.4); mug.castShadow = true; desk.add(mug);
 desk.updateMatrixWorld(true);
 const lampPos = new THREE.Vector3(-3.4, 1.75, -2.1);
-const lamp = new THREE.PointLight(0xffb46b, 11, 0, 2); lamp.position.copy(lampPos); scene.add(lamp);
+const lamp = new THREE.PointLight(0xffd2a0, 12, 0, 2); lamp.position.copy(lampPos); scene.add(lamp);
 const mugPos = desk.localToWorld(new THREE.Vector3(-0.65, 1.46, 0.4));
 const screenLight = new THREE.PointLight(0x9cc0ff, 2.2, 3, 2); screenLight.position.copy(desk.localToWorld(new THREE.Vector3(0.1, 1.85, 0.6))); scene.add(screenLight);
 
@@ -761,10 +761,10 @@ const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 10, 0, Math.PI * 
 for (const [x, y, z] of [[-0.38, 0.75, 0.05], [-0.2, 0.75, 0.18], [-0.28, 0.83, 0.0], [-0.42, 0.75, 0.22], [-0.25, 0.9, 0.12]]) sph2(0.1, 0xf08a3b, x, y, z, kot);
 const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.14, 14), mat(0xd9cbb6)); cup.position.set(0.45, 0.67, -0.2); cup.castShadow = true; kot.add(cup);
 const book2 = box(0.5, 0.06, 0.36, 0x3f5a4a, 0.4, 0.64, 0.35, kot); book2.rotation.y = 0.3;
-const kotGlow = new THREE.PointLight(0xff7a3a, 1.2, 2.2, 2); kotGlow.position.set(0, 0.25, 0); kot.add(kotGlow);
+const kotGlow = new THREE.PointLight(0xffb070, 0.8, 2.2, 2); kotGlow.position.set(0, 0.25, 0); kot.add(kotGlow);
 
 // more of the room: clock, easel, papers, boxes, corner plant, dust, steam
-const wallClock = new THREE.Group(); wallClock.position.set(6.0, 5.9, -3.86); scene.add(wallClock);
+const wallClock = new THREE.Group(); wallClock.position.set(6.0, 4.95, -3.86); scene.add(wallClock);
 box(0.9, 1.5, 0.22, 0x5c3b26, 0, 0, 0, wallClock);
 const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.04, 32), mat(0xfff6e8)); dial.rotation.x = Math.PI / 2; dial.position.set(0, 0.3, 0.13); wallClock.add(dial);
 const hourH = box(0.04, 0.18, 0.02, 0x3a2a22, 0, 0, 0, wallClock); const minH = box(0.03, 0.27, 0.02, 0x3a2a22, 0, 0, 0, wallClock);
@@ -775,8 +775,40 @@ box(0.03, 0.5, 0.02, 0xd8b45c, 0, -0.25, 0, pend, { metalness: 0.6, roughness: 0
 const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 20), mat(0xe8c36a, { metalness: 0.7, roughness: 0.25 })); disc.rotation.x = Math.PI / 2; disc.position.y = -0.52; pend.add(disc);
 
 const cardboard = 0xb88a5a;
-box(1.2, 1.0, 1.0, cardboard, 6.9, 0.5, 2.6); box(1.0, 0.8, 0.9, cardboard, 6.8, 1.4, 2.6); box(1.22, 0.06, 0.22, 0xe8d5b5, 6.9, 1.01, 2.6);
-box(1.1, 0.9, 0.9, cardboard, -3.2, 0.45, 3.4);
+const tape = 0xe8d5b5;
+for (const [w, h, d, x, y, z, ry, c] of [
+  [1.1, 0.9, 0.9, -3.2, 0.45, 3.4, 0, cardboard],
+  [0.95, 0.75, 0.8, -3.15, 1.28, 3.35, 0.18, 0xc49564],
+  [0.75, 0.6, 0.65, -3.25, 1.96, 3.42, -0.12, cardboard],
+  [0.9, 0.7, 0.75, -2.15, 0.35, 3.75, -0.25, 0xa87d50]
+]) { const b = box(w, h, d, c, x, y, z); b.rotation.y = ry; const t = box(w + 0.01, 0.05, 0.16, tape, 0, h / 2, 0, b); t.castShadow = false; }
+
+// little retro TV next to the couch
+const tv = new THREE.Group(); tv.position.set(3.55, 0.85, -3.42); tv.rotation.y = -0.25; scene.add(tv);
+const tvBody = box(0.95, 0.72, 0.72, 0xe9dcc2, 0, 0.36, 0, tv);
+box(0.85, 0.05, 0.6, 0xd8c8aa, 0, 0.02, 0, tv);
+box(0.18, 0.5, 0.02, 0xc9b896, 0.36, 0.38, 0.365, tv);
+for (const [y, c] of [[0.5, 0xa4532f], [0.32, 0x5c3b26]]) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 12), mat(c)); k.rotation.x = Math.PI / 2; k.position.set(0.36, y, 0.38); tv.add(k); }
+for (const s of [-1, 1]) { const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 6), mat(0x5c3b26, { metalness: 0.5, roughness: 0.4 })); ant.position.set(s * 0.12, 0.95, -0.05); ant.rotation.z = -s * 0.5; tv.add(ant); }
+const tvCanvas = document.createElement('canvas'); tvCanvas.width = 160; tvCanvas.height = 120;
+const tvG = tvCanvas.getContext('2d');
+const tvTex = new THREE.CanvasTexture(tvCanvas); tvTex.colorSpace = THREE.SRGBColorSpace;
+const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.48), new THREE.MeshBasicMaterial({ map: tvTex }));
+tvScreen.position.set(-0.1, 0.38, 0.365); tv.add(tvScreen);
+const tvLight = new THREE.PointLight(0xa8c4ff, 1.2, 3, 2); tvLight.position.set(-0.1, 0.4, 0.9); tv.add(tvLight);
+let tvT = 0;
+function drawTV(dt) {
+  tvT += dt;
+  const g = tvG;
+  g.fillStyle = '#20304a'; g.fillRect(0, 0, 160, 120);
+  const hue = (tvT * 20) % 360;
+  g.fillStyle = `hsl(${hue},45%,62%)`; g.beginPath(); g.arc(80 + Math.sin(tvT) * 30, 60 + Math.cos(tvT * 1.3) * 18, 18, 0, 7); g.fill();
+  g.fillStyle = '#f6e27a'; g.beginPath(); g.arc(40, 92, 10, 0, 7); g.fill(); g.fillStyle = '#f08a4b'; g.fillRect(48, 90, 6, 3);
+  g.fillStyle = 'rgba(255,255,255,.06)'; for (let y = (tvT * 40) % 4; y < 120; y += 4) g.fillRect(0, y, 160, 1);
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.font = 'bold 12px sans-serif'; g.fillText('ON AIR', 104, 18);
+  tvTex.needsUpdate = true;
+}
+drawTV(0);
 
 const DUST = 80, dustPos = new Float32Array(DUST * 3), dustV = [];
 for (let i = 0; i < DUST; i++) { dustPos.set([-1.5 + Math.random() * 6, Math.random() * 5, -3.5 + Math.random() * 3.5], i * 3); dustV.push(0.05 + Math.random() * 0.12); }
@@ -807,12 +839,12 @@ const placements = [
   ['pictureframe_small_C', [-4.0, 3.1, 0.35], Math.PI / 2, [1, 1, 1]],
   ['rug_rectangle_stripes_A', [1.6, 0, 0], 0, [1.6, 1, 1.8]],
   ['table_low', [1.6, 0, 0], 0, [0.95, 1.2, 1.15]],
+  ['cabinet_small', [3.55, 0, -3.42], 0, [0.85, 0.85, 0.85]],
   ['pillow_A', [-0.15, 0.1, 0.1], Math.PI / 2, [1.4, 1, 1.4]],
   ['pillow_B', [3.35, 0.1, 0.0], Math.PI / 2, [1.4, 1, 1.4]],
   ['pillow_A', [1.7, 0.1, 1.6], 0.1, [1.4, 1, 1.4]],
   ['book_set', [-3.5, 1.38, 0.75], Math.PI / 2, [0.7, 0.7, 0.7]],
-  ['pictureframe_standing_A', [-3.6, 1.2, 0.2], Math.PI / 2 - 0.3, [0.7, 0.7, 0.7]],
-  ['cactus_small_B', [3.3, 0.6, -3.5], 0, [0.9, 0.9, 0.9]]
+  ['pictureframe_standing_A', [-3.6, 1.2, 0.2], Math.PI / 2 - 0.3, [0.7, 0.7, 0.7]]
 ];
 const modelCache = {};
 const pack = fetch('models/furniture.json').then(r => r.json());
@@ -928,7 +960,7 @@ function tick() {
   time += dt;
   camOff.lerp(camWant, Math.min(1, dt * 2)); camera.position.copy(camBase).add(camOff); camera.lookAt(camLook);
   if (!reduce) {
-    drawWindow(dt);
+    drawWindow(dt); drawTV(dt); tvLight.intensity = 1.0 + Math.sin(tvT * 6) * 0.15;
     lamp.intensity = NIGHT.lamp + Math.sin(time * 2.3) * 0.6;
     pend.rotation.z = Math.sin(time * 2.6) * 0.28;
     minH.rotation.z = -time * 0.05; hourH.rotation.z = -time * 0.004 - 1;

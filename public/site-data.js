@@ -18,6 +18,12 @@ window.SITE = {
     beam: '#8a5a3b',                 // 벽 아래 걸레받이·나무 기둥 색
     sign: '#a8754b'                  // 위쪽 나무 간판 색
   },
+  // 왼쪽 벽 액자에 넣을 그림 (public/img/ 폴더에 올리고 'img/파일이름.jpg'처럼 적어요. 비우면 빈 액자)
+  frames: [
+    '',   // 큰 액자
+    '',   // 작은 액자 (위)
+    ''    // 작은 액자 (아래)
+  ],
   platforms: [
     { name: '크랙', back: '#d9963f', front: '#f2c46d', link: '' },
     { name: '케이브덕', back: '#5f8fc6', front: '#8db6e2', link: '' },

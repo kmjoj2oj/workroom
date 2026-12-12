@@ -20,9 +20,9 @@ window.SITE = {
   },
   // 왼쪽 벽 액자에 넣을 그림 (public/img/ 폴더에 올리고 'img/파일이름.jpg'처럼 적어요. 비우면 빈 액자)
   frames: [
-    '',   // 큰 액자
-    '',   // 작은 액자 (위)
-    ''    // 작은 액자 (아래)
+    'img/frame1.webp',   // 큰 액자
+    'img/frame2.webp',   // 작은 액자 (위)
+    'img/frame3.webp'    // 작은 액자 (아래)
   ],
   platforms: [
     { name: '크랙', back: '#d9963f', front: '#f2c46d', link: '' },

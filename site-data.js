@@ -1,0 +1,28 @@
+// ===== 사이트 내용은 여기서만 고치면 돼요 =====
+// image: 이미지 주소 (R2에 올린 뒤 주소를 넣으면 돼요). 비워 두면 색 칸으로 보여요.
+// assets: 미공개 에셋 이미지 주소 목록. 비워 두면 예시 칸이 나와요.
+window.SITE = {
+  title: '작업실 이름',
+  postype: 'https://www.postype.com',
+  platforms: [
+    { name: '크랙', back: '#d9963f', front: '#f2c46d', link: '' },
+    { name: '케이브덕', back: '#5f8fc6', front: '#8db6e2', link: '' },
+    { name: '로판', back: '#c9748c', front: '#eba3b7', link: '' },
+    { name: '루모', back: '#8a6fb8', front: '#b59ddb', link: '' },
+    { name: '유니챗', back: '#5f9a5a', front: '#8fc08a', link: '' }
+  ],
+  // 공개 캐릭터: platform 은 위 platforms 의 이름과 똑같이 적어요
+  characters: [
+    { platform: '크랙', name: '예시 캐릭터 1', tags: ['로맨스', '일상'], intro: '여기에 캐릭터 소개를 한두 줄로 적어요.', image: '', link: '', assets: [] },
+    { platform: '케이브덕', name: '예시 캐릭터 2', tags: ['판타지'], intro: '성격, 관계, 대화 분위기 같은 것들요.', image: '', link: '', assets: [] }
+  ],
+  // 미공개 캐릭터 (액자 전시실): 그림 + 짧은 메모
+  hidden: [
+    { name: '미공개 A', memo: '겨울 공개 예정 · 판타지', image: '' },
+    { name: '미공개 B', memo: '말투 다듬는 중', image: '' }
+  ],
+  // 휴지통 속 캐릭터
+  trash: [
+    { name: '버린 캐릭터 1', memo: '설정이 너무 꼬여서 보류', image: '', assets: [] }
+  ]
+};

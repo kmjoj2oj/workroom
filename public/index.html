@@ -279,7 +279,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
         ${w.groups && w.groups.length > 1 ? `<div class="gtabs jua" role="group" aria-label="인물별로 보기"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${w.groups.map((g, gi) => `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`).join('')}</div>` : ''}
         <div class="masonry" id="mas"></div>
         <div id="more" class="muted" style="text-align:center">${n > 12 ? '더 불러오는 중…' : ''}</div>
-        <div class="adult"><p>이 캐릭터의 성인 에셋은 포스타입에서 성인인증 후 볼 수 있어요.</p><a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(SITE.postype) || 'https://www.postype.com')}" target="_blank" rel="noopener">포스타입 바로가기</a></div>
+        <div class="adult"><p>이 캐릭터의 성인 에셋은 포스타입에서 성인인증 후 볼 수 있어요.</p><a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype) || safeUrl(SITE.postype) || 'https://www.postype.com')}" target="_blank" rel="noopener">포스타입 바로가기</a></div>
       </section>
     </div>`;
   }

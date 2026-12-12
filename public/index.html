@@ -487,6 +487,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canvas = document.getElementById('stage');
@@ -771,7 +772,7 @@ function buildDesk(x, z, ry, tex, pcId) {
   return d;
 }
 const deskA = buildDesk(-3.25, -0.6, Math.PI / 2, screenTex, 'duck');
-const deskB = buildDesk(WX, -3.35, 0, screenTex2, 'cat');
+const deskB = buildDesk(WX, -2.95, 0, screenTex2, 'cat');
 const lamp = lamps[0];
 const mugPos = mugPoss[0];
 const screenLight = screenLights[0];
@@ -1013,6 +1014,23 @@ const kuroRoute = [chairFrontB, new THREE.Vector3(2.9, 0.05, -1.75), new THREE.V
 
 // picking
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+// extra sticker rim (white + thin dark edge) for things that sit on bright or flat spots
+function stickerRim(obj, white, dark) {
+  const meshes = [];
+  obj.traverse(m => { if (m.isMesh && !m.userData.rim && m.geometry && m.geometry.type !== 'PlaneGeometry' && m.geometry.type !== 'CircleGeometry') meshes.push(m); });
+  for (const m of meshes) {
+    const g = m.geometry.clone(); g.deleteAttribute('normal'); if (g.attributes.uv) g.deleteAttribute('uv');
+    const merged = mergeVertices(g); merged.computeVertexNormals();
+    for (const [t, c] of [[dark, 0x3a2418], [white, 0xffffff]]) {
+      const mt = new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide });
+      mt.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * ' + t.toFixed(3) + ';'); };
+      const h = new THREE.Mesh(merged, mt); h.userData.rim = true; h.raycast = () => {}; m.add(h);
+    }
+  }
+}
+stickerRim(monitors[0], 0.05, 0.085); stickerRim(monitors[1], 0.055, 0.12);
+book2.scale.setScalar(1.3);
+stickerRim(book2, 0.025, 0.045);
 const pickables = [cat.root, bun.root, bin, book2, ...monitors];
 outline.selectedObjects = pickables;
 let down = null;

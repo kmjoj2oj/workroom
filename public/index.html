@@ -93,7 +93,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 <div id="loading"><div><div class="jua" style="font-size:24px">작업실 불 켜는 중…</div><p id="loadmsg">3D 방을 불러오고 있어요</p></div></div>
 <header class="top">
   <div class="sign"><i></i><h1 class="jua">작업실 이름</h1></div>
-  <p class="hint">므엉, 홀와몰, 컴퓨터, 휴지통을 눌러 보세요</p>
+  <p class="hint">하얀 테두리가 있는 건 눌러 볼 수 있어요</p>
 </header>
 <div class="mood jua" id="mood" role="group" aria-label="계절"><button type="button" data-m="spring">봄</button><button type="button" data-m="summer">여름</button><button type="button" data-m="autumn">가을</button><button type="button" data-m="winter">겨울</button></div>
 <button class="menuBtn" id="menuBtn" type="button" aria-label="메뉴 열기" aria-controls="drawer" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -466,6 +466,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   });
   window.WR.openFolder = i => { location.hash = 'folder-' + (i + 1); };
   window.WR.openTrash = () => { location.hash = 'trash'; };
+  window.WR.openAsk = () => { location.hash = 'ask'; };
   window.WR.openPC = id => {
     if (id === 'duck') { const i = platforms.findIndex(p => p.name === '크랙'); location.hash = 'folder-' + ((i < 0 ? 0 : i) + 1); }
     else location.hash = 'pc-cat';
@@ -482,6 +483,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canvas = document.getElementById('stage');
@@ -495,9 +500,18 @@ renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
 const camBase = new THREE.Vector3(), camLook = new THREE.Vector3(), camOff = new THREE.Vector3(), camWant = new THREE.Vector3();
+// white sticker-style outline around everything you can click
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const outline = new OutlinePass(new THREE.Vector2(innerWidth, innerHeight), scene, camera);
+Object.assign(outline, { edgeStrength: 20, edgeGlow: 0, edgeThickness: 3.2, pulsePeriod: 0 });
+outline.visibleEdgeColor.set(0xffffff); outline.hiddenEdgeColor.set(0x000000);
+composer.addPass(outline);
+composer.addPass(new OutputPass());
 function resize() {
   const w = innerWidth, h = innerHeight, a = w / h;
   renderer.setSize(w, h, false);
+  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
   camera.aspect = a;
   if (a < 0.8) { camera.fov = 60; camBase.set(1.6, 4.5, 9.1); camLook.set(-1.0, 1.75, -2.6); }
   else if (a < 1.3) { camera.fov = 47; camBase.set(2.8, 4.6, 8.9); camLook.set(0.05, 1.7, -2.6); }
@@ -727,7 +741,7 @@ const lamps = [], mugPoss = [], screenLights = [], groupModels = [], monitors = 
 function buildDesk(x, z, ry, tex, pcId) {
   const d = new THREE.Group(); d.position.set(x, 0, z); d.rotation.y = ry; scene.add(d);
   const monitor = new THREE.Group(); monitor.position.set(0.1, 1.28, -0.25); d.add(monitor); monitor.userData = { kind: 'pc', id: pcId }; monitors.push(monitor);
-  const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), mat(0xffd58a, { emissive: 0xffc260, emissiveIntensity: 2 })); spark.position.set(0, 1.1, 0); monitor.add(spark); sparks.push(spark);
+
   box(0.95, 0.75, 0.62, 0xe8dcc4, 0, 0.55, -0.05, monitor);
   box(0.3, 0.12, 0.3, 0xd8ccb2, 0, 0.06, -0.05, monitor);
   const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.54), new THREE.MeshBasicMaterial({ map: tex }));
@@ -774,8 +788,6 @@ const binBalls = [[0, 0.78, 0], [0.14, 0.74, 0.1], [-0.12, 0.76, -0.08]].map(([x
   const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), mat(0xfffaf0, { flatShading: true })); b.position.set(x, y, z); b.rotation.set(i, i * 2, 0); b.castShadow = true; bin.add(b); return b;
 });
 const crumpled = box(0.4, 0.5, 0.02, 0xfffaf0, 0.05, 0.85, -0.1, bin); crumpled.rotation.set(0.2, 0.4, 0.3);
-const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), mat(0xffd58a, { emissive: 0xffc260, emissiveIntensity: 2 })); star.position.y = 1.2; bin.add(star);
-const binLight = new THREE.PointLight(0xffc260, 0.8, 2, 2); binLight.position.y = 1.2; bin.add(binLight);
 bin.traverse(o => { o.userData.kind = 'trash'; });
 bin.userData.kind = 'trash';
 let binHop = 0;
@@ -806,7 +818,13 @@ for (const [x, z, sx, sz] of [[0, 0.98, 2.5, 0.18], [0, -0.98, 2.5, 0.18], [1.25
 const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0x6c87a8, { side: THREE.DoubleSide })); bowl.position.set(-0.3, 0.88, 0.1); bowl.castShadow = true; kot.add(bowl);
 for (const [x, y, z] of [[-0.38, 0.75, 0.05], [-0.2, 0.75, 0.18], [-0.28, 0.83, 0.0], [-0.42, 0.75, 0.22], [-0.25, 0.9, 0.12]]) sph2(0.1, 0xf08a3b, x, y, z, kot);
 const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.14, 14), mat(0xd9cbb6)); cup.position.set(0.45, 0.67, -0.2); cup.castShadow = true; kot.add(cup);
-const book2 = box(0.5, 0.06, 0.36, 0x3f5a4a, 0.4, 0.64, 0.35, kot); book2.rotation.y = 0.3;
+const book2 = new THREE.Group(); book2.position.set(0.42, 0.62, 0.32); book2.rotation.y = 0.3; kot.add(book2);
+box(0.56, 0.06, 0.42, 0x3f5a4a, 0, 0.03, 0, book2);
+box(0.52, 0.05, 0.38, 0xfff6e8, 0.01, 0.065, 0, book2);
+for (let i = 0; i < 6; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.007, 6, 12), mat(0xd8b45c, { metalness: 0.6, roughness: 0.3 })); ring.position.set(-0.27, 0.06, -0.15 + i * 0.06); ring.rotation.y = Math.PI / 2; book2.add(ring); }
+const askTex = canvasTex(128, 96, (g, w, h) => { g.fillStyle = '#fff6e8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a5236'; g.font = 'bold 40px sans-serif'; g.fillText('ASK', 18, 62); g.fillStyle = '#d98c95'; g.fillRect(18, 72, 92, 4); });
+const askLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.MeshBasicMaterial({ map: askTex })); askLabel.rotation.x = -Math.PI / 2; askLabel.position.set(0.02, 0.092, 0); book2.add(askLabel);
+book2.userData = { kind: 'note' };
 const kotGlow = new THREE.PointLight(0xffb070, 0.8, 2.2, 2); kotGlow.position.set(0, 0.25, 0); kot.add(kotGlow);
 
 // more of the room: clock, easel, papers, boxes, corner plant, dust, steam
@@ -995,7 +1013,8 @@ const kuroRoute = [chairFrontB, new THREE.Vector3(2.9, 0.05, -1.75), new THREE.V
 
 // picking
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-const pickables = [cat.root, bun.root, bin, ...monitors];
+const pickables = [cat.root, bun.root, bin, book2, ...monitors];
+outline.selectedObjects = pickables;
 let down = null;
 function pick(e) {
   const r = canvas.getBoundingClientRect();
@@ -1013,6 +1032,7 @@ canvas.addEventListener('pointerup', e => {
   const o = pick(e); if (!o) return;
   const k = o.userData.kind;
   if (k === 'trash') { binHop = 0.6; setTimeout(() => WR.openTrash(), 450); }
+  if (k === 'note') { book2.position.y = 0.7; setTimeout(() => { book2.position.y = 0.62; }, 200); setTimeout(() => WR.openAsk(), 300); }
   if (k === 'pc') { o.scale.setScalar(1.06); setTimeout(() => o.scale.setScalar(1), 180); setTimeout(() => WR.openPC(o.userData.id), 250); }
   if (k === 'cat') { cat.stop = 2.6; document.getElementById('b-cat').textContent = cat.state === 'snack' ? '귤 까먹는 중~ 하나 줄까?' : cat.state === 'work' ? '지금 작업 중이야' : '잠깐 귤 먹으러 가는 중!'; showBubble('b-cat'); }
   if (k === 'bun') { bun.stop = 2.6; document.getElementById('b-bun').textContent = bun.state === 'sleep' ? '쿨쿨… (자는 중)' : bun.state === 'work' ? '냥! 홀와몰도 작업 중이야' : '잠깐 쉬러 가는 중이야'; bubbles['b-bun'].h = bun.state === 'sleep' ? 0.9 : 1.35; showBubble('b-bun'); }
@@ -1100,8 +1120,6 @@ function tick() {
     if (D.state !== 'snack') tangerine.visible = false;
     screenLight.intensity = 2.0 + Math.sin(time * 7) * 0.15;
     if (binHop > 0) { binHop -= dt; binBalls.forEach((b, k) => { b.position.y = 0.76 + Math.sin((0.6 - binHop) * 10 + k) * 0.12 * (binHop / 0.6); }); }
-    star.position.y = 1.2 + Math.sin(time * 2.2) * 0.08; star.rotation.y += dt * 1.5;
-    sparks.forEach((sp, i) => { sp.position.y = 1.1 + Math.sin(time * 2.2 + i * 2) * 0.06; sp.rotation.y += dt * 1.5; });
     // 검은 고양이: work → hop down → walk to house → nap → walk back → work
     const K = bun;
     if (K.state === 'work') {
@@ -1156,7 +1174,7 @@ function tick() {
       if (b.t <= 0) b.el.classList.remove('on');
     }
   }
-  renderer.render(scene, camera);
+  composer.render();
   requestAnimationFrame(tick);
 }
 setSeason(savedSeason, false);

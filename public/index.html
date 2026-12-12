@@ -269,9 +269,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
         <div><h2 class="jua">${esc(w.name)}</h2>
         <div class="tags">${fromTrash ? '' : `<span>${esc(p.name)}</span>`}${(w.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
         <p style="margin:0;color:#5c4434">${esc(w.intro || '')}</p>
-        <div class="row">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : ''}<a class="btn line jua" href="#assets">↓ ${fromTrash ? '남은' : '미공개'} 에셋 보기</a></div></div></div>
+        <div class="row">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : ''}<a class="btn line jua" href="#assets">↓ ${fromTrash ? '남은 ' : ''}에셋 보기</a></div></div></div>
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px">
-        <div class="row" style="justify-content:space-between"><h3 class="jua" style="margin:0;font-size:26px">미공개 에셋</h3><span class="muted">${n ? n + '장 · 내리면 계속 나와요' : '아직 올린 에셋이 없어요'}</span></div>
+        <div class="row" style="justify-content:space-between"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장 · 내리면 계속 나와요' : '아직 올린 에셋이 없어요'}</span></div>
         ${w.groups && w.groups.length > 1 ? `<div class="gtabs jua" role="group" aria-label="인물별로 보기"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${w.groups.map((g, gi) => `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`).join('')}</div>` : ''}
         <div class="masonry" id="mas"></div>
         <div id="more" class="muted" style="text-align:center">${n > 12 ? '더 불러오는 중…' : ''}</div>

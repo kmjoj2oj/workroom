@@ -838,7 +838,6 @@ box(0.52, 0.05, 0.38, 0xfff6e8, 0.01, 0.065, 0, book2);
 for (let i = 0; i < 6; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.007, 6, 12), mat(0xd8b45c, { metalness: 0.6, roughness: 0.3 })); ring.position.set(-0.27, 0.06, -0.15 + i * 0.06); ring.rotation.y = Math.PI / 2; book2.add(ring); }
 const askTex = canvasTex(128, 96, (g, w, h) => { g.fillStyle = '#fff6e8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a5236'; g.font = 'bold 40px sans-serif'; g.fillText('ASK', 18, 62); g.fillStyle = '#d98c95'; g.fillRect(18, 72, 92, 4); });
 const askLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.MeshBasicMaterial({ map: askTex })); askLabel.rotation.x = -Math.PI / 2; askLabel.position.set(0.02, 0.092, 0); book2.add(askLabel);
-book2.userData = { kind: 'note' };
 const kotGlow = new THREE.PointLight(0xffb070, 0.8, 2.2, 2); kotGlow.position.set(0, 0.25, 0); kot.add(kotGlow);
 
 // more of the room: clock, easel, papers, boxes, corner plant, dust, steam
@@ -1099,8 +1098,7 @@ stickerRim(mailbox, 0.03, 0.055);
 
 stickerRim(monitors[0], 0.05, 0.085); stickerRim(monitors[1], 0.055, 0.12);
 book2.scale.setScalar(1.3);
-stickerRim(book2, 0.025, 0.045);
-const pickables = [cat.root, bun.root, bin, book2, mailbox, ...monitors, ...clickPics];
+const pickables = [cat.root, bun.root, bin, mailbox, ...monitors, ...clickPics];
 // small name tags above everything you can click
 const tagCanvases = [];
 function nameTag(text, parent, x, y, z, h = 0.28) {
@@ -1126,10 +1124,9 @@ function nameTag(text, parent, x, y, z, h = 0.28) {
 if (document.fonts && document.fonts.load) document.fonts.load('40px Jua').then(() => tagCanvases.forEach(d => d()));
 nameTag('므엉', cat.root, 0, 1.75, 0);
 nameTag('홀와몰', bun.root, 0, 1.55, 0);
-nameTag('크랙 캐릭터', monitors[0], 0, 1.02, 0);
-nameTag('로판·케덕·루모·유니챗', monitors[1], 0, 1.02, 0);
+nameTag('크랙', monitors[0], 0, 1.3, 0);
+nameTag('로판·케덕·루모·유니챗', monitors[1], 0, 1.3, 0);
 nameTag('버린 캐릭터', bin, 0, 1.05, 0);
-nameTag('ASK', book2, 0, 0.35, 0);
 nameTag('질문함', mailbox, 0, 1.9, 0);
 nameTag('그림', scene, -3.75, 4.35, -1.22);
 outline.selectedObjects = pickables;
@@ -1151,7 +1148,7 @@ canvas.addEventListener('pointerup', e => {
   const k = o.userData.kind;
   if (k === 'trash') { binHop = 0.6; setTimeout(() => WR.openTrash(), 450); }
   if (k === 'frame') { WR.openImage(o.userData.src); }
-  if (k === 'note') { flag.rotation.z = -1.2; book2.position.y = 0.7; setTimeout(() => { book2.position.y = 0.62; }, 200); setTimeout(() => WR.openAsk(), 350); }
+  if (k === 'note') { flag.rotation.z = -1.2; setTimeout(() => WR.openAsk(), 350); }
   if (k === 'pc') { o.scale.setScalar(1.06); setTimeout(() => o.scale.setScalar(1), 180); setTimeout(() => WR.openPC(o.userData.id), 250); }
   if (k === 'cat') { cat.stop = 2.6; document.getElementById('b-cat').textContent = cat.state === 'snack' ? '귤 까먹는 중~ 하나 줄까?' : cat.state === 'work' ? '지금 작업 중이야' : '잠깐 귤 먹으러 가는 중!'; showBubble('b-cat'); }
   if (k === 'bun') { bun.stop = 2.6; document.getElementById('b-bun').textContent = bun.state === 'sleep' ? '쿨쿨… (자는 중)' : bun.state === 'work' ? '냥! 홀와몰도 작업 중이야' : '잠깐 쉬러 가는 중이야'; bubbles['b-bun'].h = bun.state === 'sleep' ? 0.9 : 1.35; showBubble('b-bun'); }

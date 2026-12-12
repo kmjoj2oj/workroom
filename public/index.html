@@ -93,7 +93,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 <div id="loading"><div><div class="jua" style="font-size:24px">작업실 불 켜는 중…</div><p id="loadmsg">3D 방을 불러오고 있어요</p></div></div>
 <header class="top">
   <div class="sign"><i></i><h1 class="jua">작업실 이름</h1></div>
-  <p class="hint">므엉, 고양이, 휴지통을 눌러 보세요</p>
+  <p class="hint">므엉, 홀와몰, 컴퓨터, 휴지통을 눌러 보세요</p>
 </header>
 <div class="mood jua" id="mood" role="group" aria-label="계절"><button type="button" data-m="spring">봄</button><button type="button" data-m="summer">여름</button><button type="button" data-m="autumn">가을</button><button type="button" data-m="winter">겨울</button></div>
 <button class="menuBtn" id="menuBtn" type="button" aria-label="메뉴 열기" aria-controls="drawer" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -135,6 +135,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 .adult{background:#fff;border:2px solid #efe0cb;border-radius:20px;padding:16px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
 .adult p{margin:0;color:var(--soft);font-size:15px}
 .sample{font-size:13px;color:var(--soft);margin:0}
+.pcfolder{align-items:center;text-align:center}
+.pcfolder svg{width:96px;height:78px;margin:10px auto 0}
 .trashcard .ph{background-image:repeating-linear-gradient(35deg,transparent 0 18px,rgba(120,90,60,.08) 18px 20px)}
 </style>
 <section id="sheet" aria-live="polite"></section>
@@ -191,6 +193,18 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
       ${list.length ? `<div class="grid">${list.map((w, wi) => `<button type="button" class="card" data-go="work-${fi + 1}-${wi + 1}">
         ${pic(w.image, tints[wi % tints.length], '대표 이미지', '1/1')}
         <b class="jua">${esc(w.name)}</b></button>`).join('')}</div>` : '<p class="muted">아직 이 플랫폼에 올린 캐릭터가 없어요.</p>'}
+    </div>`;
+  }
+
+  function pcCatView() {
+    const names = ['로판', '케이브덕', '루모', '유니챗'];
+    const list = names.map(n => platforms.findIndex(p => p.name === n)).filter(i => i >= 0);
+    return `<div class="panel">
+      <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button>
+      <h2 class="jua">홀와몰의 컴퓨터</h2><span class="muted">폴더를 골라 주세요</span></div>
+      <div class="grid">${list.map(i => `<button type="button" class="card pcfolder" data-go="folder-${i + 1}">
+        <svg viewBox="0 0 64 52" aria-hidden="true"><path d="M4 10a6 6 0 0 1 6-6h14l6 6h24a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="${platforms[i].back}"/><path d="M4 18h56v24a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="${platforms[i].front}"/></svg>
+        <b class="jua">${esc(platforms[i].name)}</b><span class="muted" style="padding:0 4px 6px">공개 캐릭터 ${works[i].length}명</span></button>`).join('')}</div>
     </div>`;
   }
 
@@ -419,6 +433,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
       sheet.innerHTML = hiddenView();
     } else if (h === 'ask') {
       sheet.innerHTML = askView(); startAsk();
+    } else if (h === 'pc-cat') {
+      sheet.innerHTML = pcCatView();
     } else if (h === 'trash') {
       sheet.innerHTML = trashView();
     } else if (((m = h.match(/^work-(\d)-(\d+)$/)) && works[m[1] - 1] && works[m[1] - 1][m[2] - 1]) || ((m = h.match(/^trash-(\d+)$/)) && trash[m[1] - 1])) {
@@ -450,6 +466,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   });
   window.WR.openFolder = i => { location.hash = 'folder-' + (i + 1); };
   window.WR.openTrash = () => { location.hash = 'trash'; };
+  window.WR.openPC = id => {
+    if (id === 'duck') { const i = platforms.findIndex(p => p.name === '크랙'); location.hash = 'folder-' + ((i < 0 ? 0 : i) + 1); }
+    else location.hash = 'pc-cat';
+  };
   route();
 
   setTimeout(() => {
@@ -703,10 +723,11 @@ const screenTex2 = canvasTex(256, 180, (g, w, h) => {
   for (let i = 0; i < 5; i++) { g.fillStyle = ['#d98c95', '#7fa67a', '#6c87a8', '#e3b65c', '#b98ab8'][i]; g.fillRect(180, 24 + i * 28, 56, 20); }
 });
 const bookCols = [0x7a3b33, 0x3f5a4a, 0xe3b65c, 0x6c87a8, 0xb98ab8, 0xc96f5a, 0xe8d5b5];
-const lamps = [], mugPoss = [], screenLights = [], groupModels = [];
-function buildDesk(x, z, ry, tex) {
+const lamps = [], mugPoss = [], screenLights = [], groupModels = [], monitors = [], sparks = [];
+function buildDesk(x, z, ry, tex, pcId) {
   const d = new THREE.Group(); d.position.set(x, 0, z); d.rotation.y = ry; scene.add(d);
-  const monitor = new THREE.Group(); monitor.position.set(0.1, 1.28, -0.25); d.add(monitor);
+  const monitor = new THREE.Group(); monitor.position.set(0.1, 1.28, -0.25); d.add(monitor); monitor.userData = { kind: 'pc', id: pcId }; monitors.push(monitor);
+  const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), mat(0xffd58a, { emissive: 0xffc260, emissiveIntensity: 2 })); spark.position.set(0, 1.1, 0); monitor.add(spark); sparks.push(spark);
   box(0.95, 0.75, 0.62, 0xe8dcc4, 0, 0.55, -0.05, monitor);
   box(0.3, 0.12, 0.3, 0xd8ccb2, 0, 0.06, -0.05, monitor);
   const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.54), new THREE.MeshBasicMaterial({ map: tex }));
@@ -735,8 +756,8 @@ function buildDesk(x, z, ry, tex) {
   );
   return d;
 }
-const deskA = buildDesk(-3.25, -0.6, Math.PI / 2, screenTex);
-const deskB = buildDesk(WX, -3.35, 0, screenTex2);
+const deskA = buildDesk(-3.25, -0.6, Math.PI / 2, screenTex, 'duck');
+const deskB = buildDesk(WX, -3.35, 0, screenTex2, 'cat');
 const lamp = lamps[0];
 const mugPos = mugPoss[0];
 const screenLight = screenLights[0];
@@ -841,6 +862,24 @@ scene.add(dust);
 
 const steam = [0, 1, 2].map(i => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false })); scene.add(s); return s; });
 
+// pictures inside the wall frames (site-data.js > frames)
+const frameSpots = [
+  { pos: [-3.78, 3.6, -1.22], size: [0.84, 1.0] },
+  { pos: [-3.78, 3.9, 0.2], size: [0.36, 0.46] },
+  { pos: [-3.78, 3.1, 0.35], size: [0.36, 0.36] }
+];
+((window.SITE && window.SITE.frames) || []).forEach((src, i) => {
+  const spot = frameSpots[i];
+  if (!spot || typeof src !== 'string' || !/^(img\/|https:\/\/)[^"'<>]+$/.test(src)) return;
+  new THREE.TextureLoader().load(src, t => {
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const [fw, fh] = spot.size, ia = t.image.width / t.image.height, fa = fw / fh;
+    if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); }
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.15 }));
+    pic.position.set(...spot.pos); pic.rotation.y = Math.PI / 2; scene.add(pic);
+  });
+});
+
 // KayKit furniture (CC0, Kay Lousberg) loaded as glTF models
 const winterSill = new THREE.Group(); scene.add(winterSill);
 box(WW + 0.3, 0.1, 0.35, 0xf4f7fc, WX, WY - WH / 2 - 0.02, -3.85, winterSill);
@@ -943,20 +982,20 @@ function makeKuro() {
 }
 const cat = makeMeong(), bun = makeKuro();
 scene.add(cat.root, bun.root);
-cat.stop = 0; cat.state = 'work'; cat.t = 22; cat.path = []; cat.root.position.copy(seatA);
+cat.stop = 0; cat.state = 'work'; cat.t = 10; cat.path = []; cat.root.position.copy(seatA);
 const chairFrontA = deskA.localToWorld(new THREE.Vector3(-0.1, 0.05, 1.95));
 const kotSeat = new THREE.Vector3(-0.2, 0.16, 0.1);
 const duckRoute = [chairFrontA, new THREE.Vector3(-0.9, 0.05, 0.75), new THREE.Vector3(-0.55, 0.1, 0.25), kotSeat];
 const tangerine = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), mat(0xf08a3b, { roughness: 0.7 }));
 tangerine.visible = false; cat.body.add(tangerine);
 const leafT = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), mat(0x5f9a5a)); leafT.scale.set(1.4, 0.4, 0.8); leafT.position.y = 0.1; tangerine.add(leafT);
-bun.stop = 0; bun.state = 'work'; bun.t = 8; bun.path = []; bun.root.position.copy(seatB);
+bun.stop = 0; bun.state = 'work'; bun.t = 6; bun.path = []; bun.root.position.copy(seatB);
 const chairFrontB = deskB.localToWorld(new THREE.Vector3(-0.1, 0.05, 1.95));
 const kuroRoute = [chairFrontB, new THREE.Vector3(2.9, 0.05, -1.75), new THREE.Vector3(bedPos.x, 0.05, bedPos.z + 0.35), bedPos];
 
 // picking
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-const pickables = [cat.root, bun.root, bin];
+const pickables = [cat.root, bun.root, bin, ...monitors];
 let down = null;
 function pick(e) {
   const r = canvas.getBoundingClientRect();
@@ -974,8 +1013,9 @@ canvas.addEventListener('pointerup', e => {
   const o = pick(e); if (!o) return;
   const k = o.userData.kind;
   if (k === 'trash') { binHop = 0.6; setTimeout(() => WR.openTrash(), 450); }
+  if (k === 'pc') { o.scale.setScalar(1.06); setTimeout(() => o.scale.setScalar(1), 180); setTimeout(() => WR.openPC(o.userData.id), 250); }
   if (k === 'cat') { cat.stop = 2.6; document.getElementById('b-cat').textContent = cat.state === 'snack' ? '귤 까먹는 중~ 하나 줄까?' : cat.state === 'work' ? '지금 작업 중이야' : '잠깐 귤 먹으러 가는 중!'; showBubble('b-cat'); }
-  if (k === 'bun') { bun.stop = 2.6; document.getElementById('b-bun').textContent = bun.state === 'sleep' ? '쿨쿨… (자는 중)' : bun.state === 'work' ? '냥! 나도 작업 중이야' : '잠깐 쉬러 가는 중이야'; bubbles['b-bun'].h = bun.state === 'sleep' ? 0.9 : 1.35; showBubble('b-bun'); }
+  if (k === 'bun') { bun.stop = 2.6; document.getElementById('b-bun').textContent = bun.state === 'sleep' ? '쿨쿨… (자는 중)' : bun.state === 'work' ? '냥! 홀와몰도 작업 중이야' : '잠깐 쉬러 가는 중이야'; bubbles['b-bun'].h = bun.state === 'sleep' ? 0.9 : 1.35; showBubble('b-bun'); }
 });
 const bubbles = { 'b-cat': { el: document.getElementById('b-cat'), t: 0, who: cat, h: 1.45 }, 'b-bun': { el: document.getElementById('b-bun'), t: 0, who: bun, h: 1.35 } };
 function showBubble(id) { bubbles[id].t = 2.6; bubbles[id].el.classList.add('on'); }
@@ -1035,8 +1075,8 @@ function tick() {
         if (dist < 0.05) {
           D.path.shift();
           if (!D.path.length) {
-            if (D.state === 'down') { D.state = 'snack'; D.t = 12 + Math.random() * 5; D.bite = 0; }
-            else { D.state = 'work'; D.t = 20 + Math.random() * 10; }
+            if (D.state === 'down') { D.state = 'snack'; D.t = 9 + Math.random() * 3; D.bite = 0; }
+            else { D.state = 'work'; D.t = 9 + Math.random() * 3; }
           }
         } else {
           tmp.normalize(); D.root.position.addScaledVector(tmp, Math.min(dist, dt * 1.0));
@@ -1061,6 +1101,7 @@ function tick() {
     screenLight.intensity = 2.0 + Math.sin(time * 7) * 0.15;
     if (binHop > 0) { binHop -= dt; binBalls.forEach((b, k) => { b.position.y = 0.76 + Math.sin((0.6 - binHop) * 10 + k) * 0.12 * (binHop / 0.6); }); }
     star.position.y = 1.2 + Math.sin(time * 2.2) * 0.08; star.rotation.y += dt * 1.5;
+    sparks.forEach((sp, i) => { sp.position.y = 1.1 + Math.sin(time * 2.2 + i * 2) * 0.06; sp.rotation.y += dt * 1.5; });
     // 검은 고양이: work → hop down → walk to house → nap → walk back → work
     const K = bun;
     if (K.state === 'work') {
@@ -1080,8 +1121,8 @@ function tick() {
         if (dist < 0.05) {
           K.path.shift();
           if (!K.path.length) {
-            if (K.state === 'walk') { K.state = 'sleep'; K.t = 12 + Math.random() * 6; }
-            else { K.state = 'work'; K.t = 14 + Math.random() * 8; }
+            if (K.state === 'walk') { K.state = 'sleep'; K.t = 9 + Math.random() * 4; }
+            else { K.state = 'work'; K.t = 10 + Math.random() * 4; }
           }
         } else {
           tmp.normalize(); K.root.position.addScaledVector(tmp, Math.min(dist, dt * 1.1));

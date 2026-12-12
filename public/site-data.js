@@ -2,8 +2,8 @@
 // image: 이미지 주소 (R2에 올린 뒤 주소를 넣으면 돼요). 비워 두면 색 칸으로 보여요.
 // assets: 미공개 에셋 이미지 주소 목록. 비워 두면 예시 칸이 나와요.
 window.SITE = {
-  title: '작업실 이름',
-  postype: 'https://www.postype.com',
+  title: '얼레벌레 작업실',
+  postype: 'https://www.postype.com/@negrita',
 
   // ===== 방 꾸미기 =====
   // 색은 '#' + 6자리 코드로 적어요. (예: '#f4e6d1') 색 코드는 구글에 "color picker" 검색하면 고를 수 있어요.

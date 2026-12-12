@@ -945,7 +945,6 @@ function addQuadPicture(model, name) {
     model.add(pic);
     makeClickablePic(pic, src);
     const cx = (tl.x + br.x) / 2, cy = Math.max(tl.y, tr.y) + 0.14, cz = (tl.z + br.z) / 2;
-    if (typeof nameTag === 'function') nameTag('그림', model, cx, cy + 0.04, cz, 0.24);
   });
 }
 
@@ -1128,7 +1127,6 @@ nameTag('크랙', monitors[0], 0, 1.3, 0);
 nameTag('로판·케덕·루모·유니챗', monitors[1], 0, 1.3, 0);
 nameTag('버린 캐릭터', bin, 0, 1.05, 0);
 nameTag('질문함', mailbox, 0, 1.9, 0);
-nameTag('그림', scene, -3.75, 4.35, -1.22);
 outline.selectedObjects = pickables;
 let down = null;
 function pick(e) {

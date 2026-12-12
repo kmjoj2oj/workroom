@@ -24,6 +24,11 @@ window.SITE = {
     'img/frame2.webp',   // 작은 액자 (위)
     'img/frame3.webp'    // 작은 액자 (아래)
   ],
+  // 오른쪽 가구 위 액자 그림: [벽 선반 위 세운 액자, 서랍장 위 액자]
+  shelfFrames: [
+    'img/frame4.webp',
+    'img/frame5.webp'
+  ],
   platforms: [
     { name: '크랙', back: '#d9963f', front: '#f2c46d', link: '' },
     { name: '케이브덕', back: '#5f8fc6', front: '#8db6e2', link: '' },

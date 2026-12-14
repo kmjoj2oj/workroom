@@ -154,6 +154,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 .wipdate{color:#8a5a36;font-size:14px}
 .colpick{display:flex;align-items:center;gap:4px;font-size:14px}
 .colpick button{border:2px solid #e3cdb0;background:#fff;color:var(--ink);border-radius:10px;width:36px;height:36px;font-size:15px}
+.sortpick{margin-left:auto}.sortpick button{width:auto;padding:0 10px}
 .colpick button[aria-pressed="true"]{background:#7a5236;border-color:#7a5236;color:#fff6e8}
 .masonry .ph{display:block;width:100%}
 .masonry img.ph{height:auto;cursor:zoom-in;background:#f3e3cc}
@@ -200,6 +201,14 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   });
   [...SITE.characters, ...(SITE.hidden || [])].forEach(c => { c.extraAssets = (c.extraAssets || []).concat(c._extra || []); if (!c.image && c.extraAssets.length) c.image = c.extraAssets[0].thumb; });
   let cols = 0; try { cols = +localStorage.getItem('wr-cols') || 0; } catch (e) {}
+  let sortBy = 'date'; try { sortBy = localStorage.getItem('wr-sort') === 'name' ? 'name' : 'date'; } catch (e) {}
+  const dkey = w => (w.date || '').replace(/[^0-9]/g, '');
+  function sortedIdx(list) {
+    const idx = list.map((w, i) => i);
+    if (sortBy === 'name') { const nk = w => w.name.replace(/[\[\]()]/g, '').trim(); return idx.sort((a, b) => nk(list[a]).localeCompare(nk(list[b]), 'ko')); }
+    return idx.sort((a, b) => { const x = dkey(list[a]), y = dkey(list[b]); if (!x !== !y) return x ? -1 : 1; return y.localeCompare(x) || a - b; });
+  }
+  const sortPick = () => `<div class="colpick sortpick jua" role="group" aria-label="정렬"><span class="muted">정렬</span>${[['date', '공개일순'], ['name', '이름순']].map(([k, l]) => `<button type="button" data-sort="${k}" aria-pressed="${k === sortBy}">${l}</button>`).join('')}</div>`;
   const colsNow = () => cols || (innerWidth < 600 ? 2 : 3);
   const platforms = SITE.platforms;
   const tints = ['#f6e3d3','#e3ecdd','#e2e8f1','#f8ebc9','#f3dde0','#ece3f4'];
@@ -260,9 +269,9 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     const p = platforms[fi], list = works[fi];
     return `<div class="panel">
       <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button>
-      <h2 class="jua">${esc(p.name)}</h2><span class="muted">공개 캐릭터 ${list.length}명</span></div>
+      <h2 class="jua">${esc(p.name)}</h2><span class="muted">공개 캐릭터 ${list.length}명</span>${list.length > 1 ? sortPick() : ''}</div>
       ${wipBanner(p)}
-      ${list.length ? `<div class="grid">${list.map((w, wi) => `<button type="button" class="card" data-go="work-${fi + 1}-${wi + 1}">
+      ${list.length ? `<div class="grid">${sortedIdx(list).map(wi => [list[wi], wi]).map(([w, wi]) => `<button type="button" class="card" data-go="work-${fi + 1}-${wi + 1}">
         ${pic(w.image, tints[wi % tints.length], '대표 이미지', '1/1')}
         <b class="jua">${esc(w.name)}</b></button>`).join('')}</div>` : '<p class="muted">아직 이 플랫폼에 올린 캐릭터가 없어요.</p>'}
     </div>`;
@@ -454,6 +463,8 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   sheet.addEventListener('click', async e => {
     const z = e.target.closest('[data-full]');
     if (z) { window.WR.openImage(z.dataset.full); return; }
+    const sb = e.target.closest('[data-sort]');
+    if (sb) { sortBy = sb.dataset.sort; try { localStorage.setItem('wr-sort', sortBy); } catch (er) {} const y = sheet.scrollTop; route(); sheet.scrollTop = y; return; }
     const cb = e.target.closest('[data-cols]');
     if (cb) { cols = +cb.dataset.cols; try { localStorage.setItem('wr-cols', cols); } catch (er) {} cb.parentNode.querySelectorAll('[data-cols]').forEach(b => b.setAttribute('aria-pressed', String(b === cb))); document.getElementById('assets').style.setProperty('--cols', cols); return; }
     const gb = e.target.closest('[data-grp]');

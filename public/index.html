@@ -136,8 +136,13 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 .tags span{background:#f3e3cc;border-radius:999px;padding:4px 12px;font-size:13px}
 .btn{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;border-radius:999px;padding:10px 20px;background:#7a5236;color:#fff6e8}
 .btn.line{background:none;border:2px solid #7a5236;color:#7a5236}
-.masonry{columns:3 200px;column-gap:14px}
-.masonry .ph{break-inside:avoid;margin-bottom:14px;display:block;width:100%}
+.masonry{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:14px;align-items:start}
+.date{margin:0 0 4px;color:#a0714d;font-size:15px}
+.intro{margin:0;color:#5c4434;white-space:pre-line;line-height:1.6}
+.colpick{display:flex;align-items:center;gap:4px;font-size:14px}
+.colpick button{border:2px solid #e3cdb0;background:#fff;color:var(--ink);border-radius:10px;width:36px;height:36px;font-size:15px}
+.colpick button[aria-pressed="true"]{background:#7a5236;border-color:#7a5236;color:#fff6e8}
+.masonry .ph{display:block;width:100%}
 .masonry img.ph{height:auto;cursor:zoom-in;background:#f3e3cc}
 .gtabs{display:flex;flex-wrap:wrap;gap:8px}
 .gtabs button{border:2px solid #e3cdb0;background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;min-height:40px;font-size:15px}
@@ -164,14 +169,24 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   const SITE = window.SITE;
   // 이미지 목록(assets-data.js)을 캐릭터에 연결해요. site-data.js 의 id 로 찾아요.
   const ASSETS = window.ASSETS || {};
+  // site-data.js 의 extra: ['img/extra/파일.webp'] 도 '추가 에셋'으로 보여 줘요
+  [...SITE.characters, ...(SITE.hidden || [])].forEach(c => {
+    c.extraAssets = [];
+    c._extra = (c.extra || []).filter(Boolean).map(u => ({ full: u, thumb: u, label: '추가 에셋' }));
+  });
   [...SITE.characters, ...(SITE.hidden || [])].forEach(c => {
     const a = c.id && ASSETS[c.id];
     if (!a) return;
     const base = 'img/c/' + c.id + '/';
-    c.groups = a.groups.map(g => ({ name: g.name, items: g.items.map(([f, label, w, h]) => ({ full: base + f, thumb: base + 't/' + f, label, w, h })) }));
+    const all = a.groups.map(g => ({ name: g.name, items: g.items.map(([f, label, w, h]) => ({ full: base + f, thumb: base + 't/' + f, label, w, h })) }));
+    c.groups = all.filter(g => g.name !== '추가 에셋');
     c.assets = c.groups.flatMap(g => g.items);
+    c.extraAssets = all.filter(g => g.name === '추가 에셋').flatMap(g => g.items);
     if (!c.image && c.assets.length) c.image = c.cover ? base + 't/' + c.cover : c.assets[0].thumb;
   });
+  [...SITE.characters, ...(SITE.hidden || [])].forEach(c => { c.extraAssets = (c.extraAssets || []).concat(c._extra || []); if (!c.image && c.extraAssets.length) c.image = c.extraAssets[0].thumb; });
+  let cols = 0; try { cols = +localStorage.getItem('wr-cols') || 0; } catch (e) {}
+  const colsNow = () => cols || (innerWidth < 600 ? 2 : 3);
   const platforms = SITE.platforms;
   const tints = ['#f6e3d3','#e3ecdd','#e2e8f1','#f8ebc9','#f3dde0','#ece3f4'];
   const ratios = ['3/4','1/1','2/3','4/5','3/4','1/1'];
@@ -272,15 +287,18 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
     return `<div class="panel">
       <button class="back jua" type="button" data-go="${backHash}" style="align-self:flex-start">← ${esc(backLabel)}</button>
       <div class="hero">${pic(w.image, fromTrash ? '#e9e1d6' : tints[wi % tints.length], '대표 이미지', '4/5')}
-        <div><h2 class="jua">${esc(w.name)}</h2>
+        <div>${w.date ? `<p class="date jua">공개일 ${esc(w.date)}</p>` : ''}<h2 class="jua">${esc(w.name)}</h2>
         <div class="tags">${fromTrash || isH ? '' : `<span>${esc(p.name)}</span>`}${(w.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
-        <p style="margin:0;color:#5c4434">${esc(w.intro || '')}</p>
+        ${w.intro ? `<p class="intro">${esc(w.intro)}</p>` : ''}
         <div class="row">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : ''}<a class="btn line jua" href="#assets">↓ ${fromTrash ? '남은 ' : ''}에셋 보기</a></div></div></div>
-      <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px">
-        <div class="row" style="justify-content:space-between"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장 · 내리면 계속 나와요' : '아직 올린 에셋이 없어요'}</span></div>
+      <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px;--cols:${colsNow()}">
+        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span></div>
+          <div class="colpick jua" role="group" aria-label="한 줄에 몇 장씩 볼까요"><span class="muted">한 줄에</span>${[1, 2, 3, 4].map(k => `<button type="button" data-cols="${k}" aria-pressed="${k === colsNow()}">${k}</button>`).join('')}</div></div>
         ${w.groups && w.groups.length > 1 ? `<div class="gtabs jua" role="group" aria-label="인물별로 보기"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${w.groups.map((g, gi) => `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`).join('')}</div>` : ''}
         <div class="masonry" id="mas"></div>
         <div id="more" class="muted" style="text-align:center">${n > 12 ? '더 불러오는 중…' : ''}</div>
+        ${w.extraAssets && w.extraAssets.length ? `<div class="row" style="gap:10px;margin-top:10px;border-top:2px dashed var(--line);padding-top:20px"><h3 class="jua" style="margin:0;font-size:26px">추가 에셋</h3><span class="muted">${w.extraAssets.length}장</span></div>
+        <div class="masonry">${tiles(w.extraAssets, 0, w.extraAssets.length)}</div>` : ''}
         <div class="adult"><p>이 캐릭터의 성인 에셋은 포스타입에서 성인인증 후 볼 수 있어요.</p><a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype) || safeUrl(SITE.postype) || 'https://www.postype.com')}" target="_blank" rel="noopener">포스타입 바로가기</a></div>
       </section>
     </div>`;
@@ -403,6 +421,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   sheet.addEventListener('click', async e => {
     const z = e.target.closest('[data-full]');
     if (z) { window.WR.openImage(z.dataset.full); return; }
+    const cb = e.target.closest('[data-cols]');
+    if (cb) { cols = +cb.dataset.cols; try { localStorage.setItem('wr-cols', cols); } catch (er) {} cb.parentNode.querySelectorAll('[data-cols]').forEach(b => b.setAttribute('aria-pressed', String(b === cb))); document.getElementById('assets').style.setProperty('--cols', cols); return; }
     const gb = e.target.closest('[data-grp]');
     if (gb) { gb.parentNode.querySelectorAll('[data-grp]').forEach(b => b.setAttribute('aria-pressed', String(b === gb))); window.WR.setGroup(+gb.dataset.grp); return; }
     const g = e.target.closest('[data-go]');

@@ -32,6 +32,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 .mood{position:fixed;top:12px;right:12px;z-index:3;display:flex;gap:2px;background:rgba(255,247,236,.94);border:2px solid var(--line);border-radius:999px;padding:4px}
 .mood button{border:0;background:none;border-radius:999px;min-height:40px;padding:6px 12px;color:var(--ink);font-size:14px;white-space:nowrap}
 .mood button[aria-pressed=true]{background:#7a5236;color:#fff6e8}
+.mood .snd{font-size:16px;padding:6px 10px;border-right:2px solid var(--line);border-radius:999px 0 0 999px;margin-right:2px}
+.mood .snd[aria-pressed=true]{background:#f2d9b8;color:var(--ink)}
 @media(max-width:600px){.mood{top:auto;bottom:16px;right:50%;transform:translateX(50%)}.mood button{padding:6px 10px}.panel .frames{grid-template-columns:repeat(2,1fr);gap:22px 14px}}
 .panhint{display:none}@media(max-aspect-ratio:4/5){.panhint{display:block;position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:3;pointer-events:none;background:rgba(29,23,38,.6);color:#f3e4d2;border-radius:999px;padding:6px 14px;font-size:13px;transition:opacity .6s}.panhint.gone{opacity:0}}
 .hint{margin:0;background:rgba(29,23,38,.6);border-radius:999px;padding:6px 14px;font-size:13px;color:#f3e4d2}
@@ -97,7 +99,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   <p class="hint">하얀 테두리가 있는 건 눌러 볼 수 있어요</p>
 <p class="panhint" id="panhint">← 옆으로 밀어서 둘러보기 →</p>
 </header>
-<div class="mood jua" id="mood" role="group" aria-label="계절"><button type="button" data-m="spring">봄</button><button type="button" data-m="summer">여름</button><button type="button" data-m="autumn">가을</button><button type="button" data-m="winter">겨울</button></div>
+<div class="mood jua" id="mood" role="group" aria-label="계절"><button type="button" id="sndBtn" class="snd" aria-pressed="false" aria-label="계절 소리 켜기">🔇</button><button type="button" data-m="spring">봄</button><button type="button" data-m="summer">여름</button><button type="button" data-m="autumn">가을</button><button type="button" data-m="winter">겨울</button></div>
 <button class="menuBtn" id="menuBtn" type="button" aria-label="메뉴 열기" aria-controls="drawer" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 <div id="scrim"></div>
 <nav id="drawer" class="jua" aria-label="메뉴">
@@ -175,6 +177,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 
 <script src="site-data.js"></script>
 <script src="assets-data.js"></script>
+<script src="ambience.js"></script>
 <script>
 {
   const SITE = window.SITE;
@@ -791,8 +794,9 @@ function setSeason(name, save) {
   if (window.paintQuilt) window.paintQuilt(season.quilt);
   glow.color.setHex(season.glow);
   if (window.setWinterSill) window.setWinterSill(name === 'winter');
-  document.querySelectorAll('#mood button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === name)));
+  document.querySelectorAll('#mood button[data-m]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === name)));
   if (save) { try { localStorage.setItem('wr-season', name); } catch (e) {} }
+  if (window.Ambience) window.Ambience.season(name);
   drawWindow(0);
 }
 const glass = new THREE.Mesh(new THREE.PlaneGeometry(WW, WH), new THREE.MeshBasicMaterial({ map: rainTex }));
@@ -818,7 +822,7 @@ for (const x of [WX + WW / 2 + 1.5]) {
   const l = new THREE.PointLight(0xffd6a6, 3, 0, 2); l.position.set(0, 0.25, 0.4); sc.add(l);
   sconces.push(l);
 }
-document.getElementById('mood').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) setSeason(b.dataset.m, true); });
+document.getElementById('mood').addEventListener('click', e => { if (e.target.closest('#sndBtn')) { window.Ambience && window.Ambience.toggle(); return; } const b = e.target.closest('button[data-m]'); if (b) setSeason(b.dataset.m, true); });
 const mon = new Date().getMonth();
 let savedSeason = mon >= 2 && mon <= 4 ? 'spring' : mon >= 5 && mon <= 7 ? 'summer' : mon >= 8 && mon <= 10 ? 'autumn' : 'winter';
 try { savedSeason = localStorage.getItem('wr-season') || savedSeason; } catch (e) {}

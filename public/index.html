@@ -887,18 +887,49 @@ const screenLight = screenLights[0];
 const seatA = deskA.localToWorld(new THREE.Vector3(-0.1, 0.8, 1.25));
 const seatB = deskB.localToWorld(new THREE.Vector3(-0.1, 0.8, 1.25));
 
-// trash bin to the left of the desk (click = discarded characters)
-const bin = new THREE.Group(); bin.position.set(-3.25, 0, 1.85); bin.scale.setScalar(1.25); scene.add(bin);
-const binBody = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.75, 20, 1, true), mat(0x8fb8a8, { side: THREE.DoubleSide, roughness: 0.6, emissive: 0x1c2a26 }));
-binBody.position.y = 0.375; binBody.castShadow = true; bin.add(binBody);
-const binBase = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 20), mat(0x5a6f8a)); binBase.position.y = 0.02; bin.add(binBase);
-const binRim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.03, 8, 24), mat(0x5a6f8a)); binRim.rotation.x = Math.PI / 2; binRim.position.y = 0.75; bin.add(binRim);
-const binBalls = [[0, 0.78, 0], [0.14, 0.74, 0.1], [-0.12, 0.76, -0.08]].map(([x, y, z], i) => {
-  const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), mat(0xfffaf0, { flatShading: true })); b.position.set(x, y, z); b.rotation.set(i, i * 2, 0); b.castShadow = true; bin.add(b); return b;
+// 동물 마네킹 (클릭 = 미공개 캐릭터, 작업 중이라는 느낌)
+const bin = new THREE.Group(); bin.position.set(-3.15, 0, 1.85); bin.rotation.y = 0.45; bin.scale.setScalar(1.12); scene.add(bin);
+const formWood = mat(0x8a5a3c, { roughness: 0.7 }), formCloth = mat(0xf3e6d3, { roughness: 0.95 }), formDark = mat(0x5b3d2b);
+// 다리 세 개 + 기둥
+for (let i = 0; i < 3; i++) {
+  const a = i * Math.PI * 2 / 3 + 0.5, top = new THREE.Vector3(0, 0.3, 0), ft = new THREE.Vector3(Math.sin(a) * 0.33, 0.035, Math.cos(a) * 0.33);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, top.distanceTo(ft), 8), formWood);
+  leg.position.copy(top).add(ft).multiplyScalar(0.5); leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(ft).normalize()); bin.add(leg);
+  const foot = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), formDark); foot.position.copy(ft); bin.add(foot);
+}
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.62, 10), formWood); pole.position.y = 0.5; pole.castShadow = true; bin.add(pole);
+const knob = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.018, 8, 16), formDark); knob.rotation.x = Math.PI / 2; knob.position.y = 0.62; bin.add(knob);
+// 몸통 (통통한 동물 체형)
+const formTop = new THREE.Group(); formTop.position.y = 0.8; bin.add(formTop);
+const prof = [[0.001, 0], [0.24, 0.02], [0.3, 0.12], [0.31, 0.26], [0.27, 0.4], [0.2, 0.5], [0.11, 0.56], [0.07, 0.6], [0.001, 0.61]].map(([x, y]) => new THREE.Vector2(x, y));
+const torso = new THREE.Mesh(new THREE.LatheGeometry(prof, 28), formCloth); torso.scale.set(1, 1, 0.82); torso.castShadow = true; formTop.add(torso);
+// 배 부분 연한 털 패치 + 이음선
+const belly = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), mat(0xfffaf0)); belly.scale.set(1, 1.15, 0.35); belly.position.set(0, 0.24, 0.22); formTop.add(belly);
+const seam = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.008, 6, 32), formDark); seam.rotation.x = Math.PI / 2; seam.scale.set(1, 0.82, 1); seam.position.y = 0.42; formTop.add(seam);
+// 동그란 머리 + 귀 + 코
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 22, 16), formCloth); head.position.y = 0.74; head.castShadow = true; formTop.add(head);
+[-1, 1].forEach(sd => {
+  const ear = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), formCloth); ear.scale.set(1, 1, 0.55); ear.position.set(sd * 0.12, 0.88, 0); formTop.add(ear);
+  const inner = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 8), mat(0xe8b4a6)); inner.scale.set(1, 1, 0.4); inner.position.set(sd * 0.12, 0.88, 0.03); formTop.add(inner);
 });
-const crumpled = box(0.4, 0.5, 0.02, 0xfffaf0, 0.05, 0.85, -0.1, bin); crumpled.rotation.set(0.2, 0.4, 0.3);
-bin.traverse(o => { o.userData.kind = 'trash'; });
-bin.userData.kind = 'trash';
+const snout = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), mat(0xfffaf0)); snout.scale.set(1.2, 0.85, 0.7); snout.position.set(0, 0.7, 0.15); formTop.add(snout);
+const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), formDark); nose.position.set(0, 0.72, 0.2); formTop.add(nose);
+// 짧은 꼬리
+const tail = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), formCloth); tail.position.set(0, 0.12, -0.27); formTop.add(tail);
+// 걸쳐 둔 천 (어깨에서 사선으로)
+const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.34, 0.2, 28, 1, true, -0.4, 2.4), mat(0xe89aa8, { side: THREE.DoubleSide, roughness: 0.9 }));
+drape.scale.set(1, 1, 0.84); drape.position.y = 0.38; drape.rotation.z = 0.35; formTop.add(drape);
+const drapeEdge = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.42), mat(0xe89aa8, { side: THREE.DoubleSide, roughness: 0.9 }));
+drapeEdge.position.set(0.3, 0.12, 0.1); drapeEdge.rotation.set(0, 1.1, 0.12); formTop.add(drapeEdge);
+// 목에 건 줄자
+const tapeM = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.012, 6, 28), mat(0xf2c94c)); tapeM.rotation.x = Math.PI / 2 - 0.25; tapeM.position.set(0, 0.55, 0.02); formTop.add(tapeM);
+[-1, 1].forEach((sd, i) => { const end = box(0.04, 0.34 + i * 0.08, 0.008, 0xf2c94c, sd * 0.09, 0.38 - i * 0.04, 0.2, formTop); end.rotation.z = sd * 0.12; });
+// 꽂아 둔 시침핀
+[[0.16, 0.42, 0.2, 0xd9534f], [0.21, 0.3, 0.17, 0x4f8fd9], [-0.18, 0.36, 0.19, 0x5cb85c]].forEach(([x, y, z, c]) => {
+  const pin = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), mat(c)); pin.position.set(x, y, z); formTop.add(pin);
+});
+bin.traverse(o => { o.userData.kind = 'hidden'; o.castShadow = true; });
+bin.userData.kind = 'hidden';
 let binHop = 0;
 
 // rug, cushion, corner plant, frame
@@ -1220,7 +1251,7 @@ nameTag('므엉', cat.root, 0, 1.75, 0);
 nameTag('홀와몰', bun.root, 0, 1.55, 0);
 nameTag('크랙', monitors[0], 0, 1.3, 0);
 nameTag('로판·케덕·루모·유니챗', monitors[1], 0, 1.3, 0);
-nameTag('버린 캐릭터', bin, 0, 1.05, 0);
+nameTag('미공개 캐릭터', bin, 0, 1.85, 0);
 nameTag('질문함', mailbox, 0, 1.9, 0);
 outline.selectedObjects = pickables;
 let down = null;
@@ -1247,7 +1278,7 @@ canvas.addEventListener('pointerup', e => {
   down = null;
   const o = pick(e); if (!o) return;
   const k = o.userData.kind;
-  if (k === 'trash') { binHop = 0.6; setTimeout(() => WR.openTrash(), 450); }
+  if (k === 'hidden') { binHop = 0.6; setTimeout(() => { location.hash = 'hidden'; }, 450); }
   if (k === 'frame') { WR.openImage(o.userData.src); }
   if (k === 'note') { flag.rotation.z = -1.2; setTimeout(() => WR.openAsk(), 350); }
   if (k === 'pc') { o.scale.setScalar(1.06); setTimeout(() => o.scale.setScalar(1), 180); setTimeout(() => WR.openPC(o.userData.id), 250); }
@@ -1338,7 +1369,7 @@ function tick() {
     }
     if (D.state !== 'snack') tangerine.visible = false;
     screenLight.intensity = 2.0 + Math.sin(time * 7) * 0.15;
-    if (binHop > 0) { binHop -= dt; binBalls.forEach((b, k) => { b.position.y = 0.76 + Math.sin((0.6 - binHop) * 10 + k) * 0.12 * (binHop / 0.6); }); }
+    if (binHop > 0) { binHop = Math.max(0, binHop - dt); formTop.rotation.y = Math.sin((0.6 - binHop) * 16) * 0.35 * (binHop / 0.6); formTop.rotation.z = Math.sin((0.6 - binHop) * 11) * 0.06 * (binHop / 0.6); }
     // 검은 고양이: work → hop down → walk to house → nap → walk back → work
     const K = bun;
     if (K.state === 'work') {

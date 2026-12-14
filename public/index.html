@@ -139,6 +139,17 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 .masonry{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:14px;align-items:start}
 .date{margin:0 0 4px;color:#a0714d;font-size:15px}
 .intro{margin:0;color:#5c4434;white-space:pre-line;line-height:1.6}
+.wip{display:flex;gap:18px;align-items:center;text-align:left;width:100%;border:3px solid var(--line);border-radius:22px;padding:14px;background:linear-gradient(120deg,var(--wa),#fff6e8 70%);color:var(--ink);font:inherit;position:relative;overflow:hidden}
+button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:translateY(-2px)}
+.wip img,.wipph{width:clamp(96px,22vw,150px);aspect-ratio:1/1;object-fit:cover;border-radius:16px;border:3px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.12);flex:none;background:#fff6e8}
+.wipph{display:grid;place-items:center;color:var(--wb)}
+.wiptx{display:flex;flex-direction:column;gap:6px;min-width:0}
+.wiptx b{font-size:clamp(22px,4vw,30px)}
+.wiptx p{margin:0;color:#5c4434;white-space:pre-line;line-height:1.5}
+.wipbadge{align-self:flex-start;background:var(--wb);color:#fff;border-radius:999px;padding:4px 12px;font-size:14px;animation:wipp 1.6s ease-in-out infinite}
+@keyframes wipp{50%{transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){.wipbadge{animation:none}}
+.wipdate{color:#8a5a36;font-size:14px}
 .colpick{display:flex;align-items:center;gap:4px;font-size:14px}
 .colpick button{border:2px solid #e3cdb0;background:#fff;color:var(--ink);border-radius:10px;width:36px;height:36px;font-size:15px}
 .colpick button[aria-pressed="true"]{background:#7a5236;border-color:#7a5236;color:#fff6e8}
@@ -224,11 +235,30 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   const sheet = document.getElementById('sheet');
   let io = null;
 
+  // 폴더 맨 위 '지금 작업 중' 배너 (site-data.js 의 platforms[].wip)
+  function wipBanner(p) {
+    const b = p.wip;
+    if (!b || !b.name) return '';
+    let img = b.image, go = '';
+    if (b.id) {
+      const hi = (SITE.hidden || []).findIndex(h => h.id === b.id);
+      const fi = platforms.indexOf(p), wi = works[fi].findIndex(w => w.id === b.id);
+      if (wi >= 0) { go = 'work-' + (fi + 1) + '-' + (wi + 1); img = img || works[fi][wi].image; }
+      else if (hi >= 0) { go = 'hidden-' + (hi + 1); img = img || SITE.hidden[hi].image; }
+    }
+    const u = safeUrl(img);
+    const inner = `${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<div class="wipph jua">작업 중…</div>`}
+        <div class="wiptx"><span class="wipbadge jua">✎ 지금 작업 중</span><b class="jua">${esc(b.name)}</b>${b.memo ? `<p>${esc(b.memo)}</p>` : ''}${b.date ? `<span class="wipdate jua">공개 예정 ${esc(b.date)}</span>` : ''}</div>`;
+    const style = `--wa:${esc(p.front || '#f2c46d')};--wb:${esc(p.back || '#d9963f')}`;
+    return go ? `<button type="button" class="wip" style="${style}" data-go="${go}">${inner}</button>` : `<div class="wip" style="${style}">${inner}</div>`;
+  }
+
   function folderView(fi) {
     const p = platforms[fi], list = works[fi];
     return `<div class="panel">
       <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button>
       <h2 class="jua">${esc(p.name)}</h2><span class="muted">공개 캐릭터 ${list.length}명</span></div>
+      ${wipBanner(p)}
       ${list.length ? `<div class="grid">${list.map((w, wi) => `<button type="button" class="card" data-go="work-${fi + 1}-${wi + 1}">
         ${pic(w.image, tints[wi % tints.length], '대표 이미지', '1/1')}
         <b class="jua">${esc(w.name)}</b></button>`).join('')}</div>` : '<p class="muted">아직 이 플랫폼에 올린 캐릭터가 없어요.</p>'}

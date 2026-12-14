@@ -145,7 +145,6 @@ window.SITE = {
     { name: '캠퍼스', date: '', memo: '', image: '' },
     { name: '하루', id: 'haru', date: '', memo: '', image: '' },
     { name: '백진수', date: '', memo: '', image: '' },
-    { name: '일본 가문', date: '', memo: '', image: '' },
     { name: '멘헤라', date: '', memo: '', image: '' },
     { name: '라파엘', date: '', memo: '', image: '' },
     { name: '선생님', date: '', memo: '', image: '' }

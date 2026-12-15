@@ -1,0 +1,12 @@
+{
+  "name": "workroom",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build-assets.mjs"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.0",
+    "wrangler": "^4.0.0"
+  }
+}

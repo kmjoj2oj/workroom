@@ -75,6 +75,17 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 6px 12px 34px}
 .acts input{font:inherit;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:7px 12px;width:160px}
 .replybox{font:inherit;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:80px;resize:vertical;color:var(--ink);background:#fffdf8}
+.aimgs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.aimgs img{width:120px;height:120px;object-fit:cover;border-radius:10px;border:2px solid var(--line);cursor:zoom-in;background:#f3e6d4}
+.reply .aimgs{margin-top:4px}
+.imgpick{display:grid;gap:8px}
+.imgpick .thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.imgpick .th{position:relative}
+.imgpick .th img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:2px solid var(--line);display:block}
+.imgpick .th.gone img{opacity:.3}
+.imgpick .th button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:#7a5236;color:#fff;font-size:14px;line-height:26px;padding:0}
+.imgpick .add{display:inline-flex;align-items:center;gap:6px;border:2px dashed #d9bf9c;border-radius:12px;padding:8px 14px;font-size:14px;color:var(--soft);cursor:pointer;width:max-content;background:#fffdf8}
+.imgpick .add input{display:none}
 .form{display:grid;gap:12px;background:#fff;border:2px solid var(--line);border-radius:20px;padding:18px}
 .form label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
 .form input,.form textarea{font:inherit;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);background:#fffdf8}
@@ -347,7 +358,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   }
 
   // ---------- ASK board (Cloudflare Pages Functions + D1) ----------
-  const ask = { posts: [], open: new Set(), unlocked: {}, pwErr: {}, pwById: {}, actErr: {}, editing: null, deleting: null, writing: false, status: '불러오는 중…', msg: '', adminMsg: '', showAdmin: false, admin: '' };
+  const ask = { pend: {}, gone: {}, busy: false, posts: [], open: new Set(), unlocked: {}, pwErr: {}, pwById: {}, actErr: {}, editing: null, deleting: null, writing: false, status: '불러오는 중…', msg: '', adminMsg: '', showAdmin: false, admin: '' };
   try { ask.admin = sessionStorage.getItem('wr-admin') || ''; } catch (e) {}
   const fmt = t => { const d = new Date(t); return (d.getMonth() + 1) + '.' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const api = (path, opt = {}) => fetch('/api/' + path, Object.assign({}, opt, { headers: Object.assign({ 'content-type': 'application/json' }, ask.admin ? { 'x-admin-password': ask.admin } : {}, opt.headers || {}) }));
@@ -363,6 +374,41 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     renderAsk();
   }
 
+  // ----- 그림 첨부 -----
+  const MAXI = 4;
+  const imgUrl = id => '/api/asks/img?id=' + encodeURIComponent(id);
+  const imgRow = list => list && list.length ? `<div class="aimgs">${list.map(m => `<img src="${imgUrl(m.id)}" data-full="${imgUrl(m.id)}" alt="첨부 그림" loading="lazy" width="${m.w}" height="${m.h}">`).join('')}</div>` : '';
+  // key: 'new' (새 글) / 'e-글id' (글 수정) / 'r-글id' (답글)
+  function picker(key, existing) {
+    const pend = ask.pend[key] || [], gone = ask.gone[key] || new Set();
+    const left = MAXI - (existing || []).filter(m => !gone.has(m.id)).length - pend.length;
+    return `<div class="imgpick"><div class="thumbs">
+      ${(existing || []).map(m => `<div class="th${gone.has(m.id) ? ' gone' : ''}"><img src="${imgUrl(m.id)}" alt="첨부 그림"><button type="button" data-imgx="${key}" data-old="${m.id}" aria-label="${gone.has(m.id) ? '되살리기' : '빼기'}">${gone.has(m.id) ? '↺' : '✕'}</button></div>`).join('')}
+      ${pend.map((m, i) => `<div class="th"><img src="${m.url}" alt="새 그림"><button type="button" data-imgx="${key}" data-new="${i}" aria-label="빼기">✕</button></div>`).join('')}
+    </div>${left > 0 ? `<label class="add">＋ 그림 붙이기 <span class="muted">(${left}장 더)</span><input type="file" accept="image/*" multiple data-imgadd="${key}"></label>` : '<span class="muted" style="font-size:13px">그림은 4장까지 붙일 수 있어요.</span>'}${ask.busy ? '<span class="muted" style="font-size:13px">그림 줄이는 중…</span>' : ''}</div>`;
+  }
+  // 그림을 새로 그려서 저장해요 → 사진 속 위치·기기 정보(EXIF)가 빠지고 크기도 줄어요
+  async function shrink(file) {
+    let src;
+    try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) { src = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(file); }); }
+    const W0 = src.width || src.naturalWidth, H0 = src.height || src.naturalHeight;
+    for (const [side, q] of [[1600, .82], [1400, .75], [1200, .7], [1000, .65], [800, .6]]) {
+      const s = Math.min(1, side / Math.max(W0, H0)), w = Math.round(W0 * s), h = Math.round(H0 * s);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(src, 0, 0, w, h);
+      let blob = await new Promise(r => c.toBlob(r, 'image/webp', q));
+      if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+      if (blob && blob.size <= 900000) {
+        const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+        return { data, w, h, url: URL.createObjectURL(blob) };
+      }
+    }
+    throw new Error('too big');
+  }
+  const outImgs = key => (ask.pend[key] || []).map(m => ({ data: m.data, w: m.w, h: m.h }));
+  const clearImgs = key => { delete ask.pend[key]; delete ask.gone[key]; };
+
   function askView() {
     const list = ask.posts.map(d => {
       const id = d.id, opened = ask.open.has(id), u = ask.unlocked[id] || (!d.private || d.body != null ? d : null);
@@ -377,19 +423,21 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
             ${known ? '' : '<label>글 비밀번호<input name="pw" type="password" required autocomplete="off"></label>'}
             <label>제목<input name="title" maxlength="60" required value="${esc(u.title)}"></label>
             <label>내용<textarea name="body" maxlength="2000" required>${esc(u.body)}</textarea></label>
+            ${picker('e-' + id, u.imgs || d.imgs)}
             <div class="vis" role="radiogroup" aria-label="공개 설정"><label><input type="radio" name="vis" value="pub" ${d.private ? '' : 'checked'}> 공개</label><label><input type="radio" name="vis" value="priv" ${d.private ? 'checked' : ''}> 비공개</label></div>
             ${ask.actErr[id] ? `<p class="err">${esc(ask.actErr[id])}</p>` : ''}
             <div class="row"><button class="btn jua" type="submit" style="border:0">저장</button><button class="small" type="button" data-editcancel>취소</button></div>
           </form>`;
         } else {
-          body = `<div class="body">${esc(u.body)}${d.edited ? `<span class="muted" style="display:block;margin-top:6px">수정됨 · ${fmt(d.edited)}</span>` : ''}</div>`;
-          if (reply) body += `<div class="reply"><b class="jua">작업실 주인의 답글</b><div>${esc(reply)}</div>${u.replyAt || d.replyAt ? `<span class="muted">${fmt(u.replyAt || d.replyAt)}</span>` : ''}</div>`;
+          body = `<div class="body">${esc(u.body)}${imgRow(u.imgs || d.imgs)}${d.edited ? `<span class="muted" style="display:block;margin-top:6px">수정됨 · ${fmt(d.edited)}</span>` : ''}</div>`;
+          const rimgs = u.replyImgs || d.replyImgs || [];
+          if (reply || rimgs.length) body += `<div class="reply"><b class="jua">작업실 주인의 답글</b>${reply ? `<div>${esc(reply)}</div>` : ''}${imgRow(rimgs)}${u.replyAt || d.replyAt ? `<span class="muted">${fmt(u.replyAt || d.replyAt)}</span>` : ''}</div>`;
           if (ask.deleting === id) {
             body += `<div class="acts">${ask.isAdmin || ask.pwById[id] ? '' : '<input type="password" id="delpw-' + id + '" placeholder="글 비밀번호" aria-label="글 비밀번호" autocomplete="off">'}<button class="small" type="button" data-delok="${id}" style="border-color:#a4532f;color:#a4532f">정말 삭제</button><button class="small" type="button" data-delcancel>취소</button>${ask.actErr[id] ? `<p class="err" style="width:100%">${esc(ask.actErr[id])}</p>` : ''}</div>`;
           } else if (d.canEdit || ask.isAdmin) {
             body += `<div class="acts"><button class="small" type="button" data-edit="${id}">수정</button><button class="small" type="button" data-del="${id}">삭제</button></div>`;
           }
-          if (ask.isAdmin) body += `<div class="acts" style="flex-direction:column;align-items:stretch"><textarea class="replybox" id="rp-${id}" maxlength="2000" placeholder="답글 쓰기 (비우고 저장하면 답글이 지워져요)">${esc(reply || '')}</textarea><div class="row"><button class="btn jua" type="button" data-reply="${id}" style="border:0">답글 저장</button></div></div>`;
+          if (ask.isAdmin) body += `<div class="acts" style="flex-direction:column;align-items:stretch"><textarea class="replybox" id="rp-${id}" maxlength="2000" placeholder="답글 쓰기 (비우고 저장하면 답글이 지워져요)">${esc(reply || '')}</textarea>${picker('r-' + id, rimgs)}${ask.actErr['r-' + id] ? `<p class="err">${esc(ask.actErr['r-' + id])}</p>` : ''}<div class="row"><button class="btn jua" type="button" data-reply="${id}" style="border:0">답글 저장</button></div></div>`;
         }
       }
       return `<div class="ask"><button type="button" data-toggle-ask="${id}" aria-expanded="${opened}">${d.private ? lockSvg : '<span style="width:18px;flex:none"></span>'}<span class="t">${esc(title)}${d.hasReply ? ' <span class="done">답변 완료</span>' : ''}</span><span class="meta">${esc(d.nick || '익명')} · ${fmt(d.at)}</span></button>${body}</div>`;
@@ -398,6 +446,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       <label>닉네임<input name="nick" maxlength="20" required></label>
       <label>제목<input name="title" maxlength="60" required></label>
       <label>내용<textarea name="body" maxlength="2000" required></textarea></label>
+      ${picker('new', [])}
       <div class="vis" role="radiogroup" aria-label="공개 설정"><label><input type="radio" name="vis" value="pub" checked> 공개</label><label><input type="radio" name="vis" value="priv"> 비공개</label></div>
       <label id="pwWrap">비밀번호 (4자 이상 · 나중에 글을 수정·삭제하거나 비밀글을 열 때 필요해요)<input name="pw" type="password" minlength="4" required autocomplete="new-password"></label>
       ${ask.msg ? `<p class="err">${esc(ask.msg)}</p>` : ''}
@@ -420,27 +469,54 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   }
   function renderAsk() {
     if (location.hash !== '#ask') return;
-    const y = sheet.scrollTop, f = document.getElementById('askForm');
-    const saved = f ? Object.fromEntries(new FormData(f)) : null;
+    const y = sheet.scrollTop;
+    // 다시 그릴 때 쓰던 글이 사라지지 않게 잠깐 챙겨 둬요
+    const keep = [];
+    sheet.querySelectorAll('form').forEach(f => { const sel = f.id ? '#' + f.id : '[data-editform="' + f.dataset.editform + '"]'; keep.push([sel, [...f.elements].filter(el => el.name && el.type !== 'file' && el.type !== 'radio').map(el => [el.name, el.value]), (f.querySelector('input[type=radio]:checked') || {}).value]); });
+    const rps = [...sheet.querySelectorAll('textarea.replybox')].map(t => [t.id, t.value]);
     sheet.innerHTML = askView();
-    const nf = document.getElementById('askForm');
-    if (saved && nf) { for (const k in saved) { const el = nf.elements[k]; if (el) el.value = saved[k]; } }
+    for (const [sel, vals, vis] of keep) { const f = sheet.querySelector(sel); if (!f) continue; for (const [k, v] of vals) { const el = f.elements[k]; if (el && el.type !== 'radio') el.value = v; } if (vis) { const r = f.querySelector('input[type=radio][value="' + vis + '"]'); if (r) r.checked = true; } }
+    for (const [i, v] of rps) { const t = document.getElementById(i); if (t) t.value = v; }
     sheet.scrollTop = y;
   }
   function startAsk() { loadAsks(); }
+  const d0 = id => ask.posts.find(p => p.id === id);
+  async function reopen(id, pw) {
+    try { const r = await api('asks/open', { method: 'POST', body: JSON.stringify({ id, password: pw }) }); if (r.ok) ask.unlocked[id] = await r.json(); } catch (e) {}
+    loadAsks();
+  }
   async function saveEdit(form) {
     const id = form.dataset.editform, f = Object.fromEntries(new FormData(form));
     const pw = ask.isAdmin ? '' : (f.pw || ask.pwById[id] || '');
     try {
-      const r = await api('asks', { method: 'PUT', body: JSON.stringify({ id, password: pw, title: f.title, body: f.body, private: f.vis === 'priv' }) });
+      const r = await api('asks', { method: 'PUT', body: JSON.stringify({ id, password: pw, title: f.title, body: f.body, private: f.vis === 'priv', images: outImgs('e-' + id), removeImages: [...(ask.gone['e-' + id] || [])] }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || '');
       if (pw) ask.pwById[id] = pw;
       ask.unlocked[id] = Object.assign({}, ask.unlocked[id] || {}, { title: f.title.trim(), body: f.body.trim() });
-      ask.editing = null; delete ask.actErr[id];
-      loadAsks();
+      ask.editing = null; delete ask.actErr[id]; clearImgs('e-' + id);
+      if (ask.unlocked[id]) { delete ask.unlocked[id].imgs; }
+      if (d0(id) && d0(id).private) await reopen(id, pw); else loadAsks();
     } catch (err) { ask.actErr[id] = err.message || '수정하지 못했어요.'; renderAsk(); }
   }
+
+  sheet.addEventListener('change', async e => {
+    const inp = e.target.closest('[data-imgadd]');
+    if (!inp || !inp.files || !inp.files.length) return;
+    const key = inp.dataset.imgadd, files = [...inp.files];
+    const list = ask.pend[key] = ask.pend[key] || [];
+    ask.busy = true; renderAsk();
+    let bad = 0;
+    for (const f of files) {
+      const room = MAXI - list.length - ((key.startsWith('e-') ? ((ask.unlocked[key.slice(2)] || {}).imgs || (d0(key.slice(2)) || {}).imgs || []) : key.startsWith('r-') ? ((ask.unlocked[key.slice(2)] || {}).replyImgs || (d0(key.slice(2)) || {}).replyImgs || []) : []).filter(m => !(ask.gone[key] || new Set()).has(m.id)).length);
+      if (room <= 0) break;
+      try { list.push(await shrink(f)); } catch (er) { bad++; }
+    }
+    ask.busy = false;
+    if (bad) alertMsg(key, '그림 ' + bad + '장을 읽지 못했어요.');
+    renderAsk();
+  });
+  function alertMsg(key, m) { if (key === 'new') ask.msg = m; else ask.actErr[key.startsWith('r-') ? key : key.slice(2)] = m; }
 
   sheet.addEventListener('submit', async e => {
     if (e.target.id !== 'askForm' && !e.target.dataset.editform) return;
@@ -450,13 +526,14 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     if (e.target.dataset.editform) return saveEdit(e.target);
     if ((f.pw || '').length < 4) { ask.msg = '비밀번호를 4자 이상 적어 주세요.'; renderAsk(); return; }
     try {
-      const r = await api('asks', { method: 'POST', body: JSON.stringify({ nick: f.nick, title: f.title, body: f.body, private: priv, password: f.pw }) });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '');
-      const j = await r.json();
+      const r = await api('asks', { method: 'POST', body: JSON.stringify({ nick: f.nick, title: f.title, body: f.body, private: priv, password: f.pw, images: outImgs('new') }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok && !j.id) throw new Error(j.error || '');
+      if (!r.ok) ask.actErr[j.id] = j.error;
       ask.pwById[j.id] = f.pw;
       if (priv) ask.unlocked[j.id] = { title: f.title.trim(), body: f.body.trim() };
-      ask.open.add(j.id); ask.writing = false; ask.msg = '';
-      loadAsks();
+      ask.open.add(j.id); ask.writing = false; ask.msg = ''; clearImgs('new');
+      if (priv) await reopen(j.id, f.pw); else loadAsks();
     } catch (err) { ask.msg = err.message || '저장하지 못했어요. 잠시 뒤 다시 해 주세요.'; renderAsk(); }
   });
 
@@ -473,6 +550,13 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     if (g) { location.hash = g.dataset.go; return; }
     const a = e.target.closest('a[href="#assets"]');
     if (a) { e.preventDefault(); document.getElementById('assets').scrollIntoView({behavior: 'smooth'}); return; }
+    const ix = e.target.closest('[data-imgx]');
+    if (ix) {
+      const key = ix.dataset.imgx;
+      if (ix.dataset.old) { const g = ask.gone[key] = ask.gone[key] || new Set(); g.has(ix.dataset.old) ? g.delete(ix.dataset.old) : g.add(ix.dataset.old); }
+      else (ask.pend[key] || []).splice(+ix.dataset.new, 1);
+      renderAsk(); return;
+    }
     if (e.target.closest('[data-write]')) { ask.writing = true; ask.msg = ''; renderAsk(); return; }
     if (e.target.closest('[data-cancel]')) { ask.writing = false; renderAsk(); return; }
     if (e.target.closest('[data-admin]')) { ask.showAdmin = !ask.showAdmin; ask.adminMsg = ''; renderAsk(); return; }
@@ -506,8 +590,9 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     const rp = e.target.closest('[data-reply]');
     if (rp) {
       const id = rp.dataset.reply, text = document.getElementById('rp-' + id).value;
-      const r = await api('asks/reply', { method: 'POST', body: JSON.stringify({ id, reply: text }) });
-      if (r.ok) { if (ask.unlocked[id]) ask.unlocked[id].reply = text.trim() || null; loadAsks(); }
+      const r = await api('asks/reply', { method: 'POST', body: JSON.stringify({ id, reply: text, images: outImgs('r-' + id), removeImages: [...(ask.gone['r-' + id] || [])] }) });
+      if (r.ok) { delete ask.actErr['r-' + id]; clearImgs('r-' + id); if (ask.unlocked[id]) { ask.unlocked[id].reply = text.trim() || null; delete ask.unlocked[id].replyImgs; } loadAsks(); }
+      else { ask.actErr['r-' + id] = (await r.json().catch(() => ({}))).error || '저장하지 못했어요.'; renderAsk(); }
       return;
     }
     if (e.target.closest('[data-login]')) {

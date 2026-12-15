@@ -361,11 +361,11 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   const ask = { pend: {}, gone: {}, busy: false, posts: [], open: new Set(), unlocked: {}, pwErr: {}, pwById: {}, actErr: {}, editing: null, deleting: null, writing: false, status: '불러오는 중…', msg: '', adminMsg: '', showAdmin: false, admin: '' };
   try { ask.admin = sessionStorage.getItem('wr-admin') || ''; } catch (e) {}
   const fmt = t => { const d = new Date(t); return (d.getMonth() + 1) + '.' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  const api = (path, opt = {}) => fetch('/api/' + path, Object.assign({}, opt, { headers: Object.assign({ 'content-type': 'application/json' }, ask.admin ? { 'x-admin-password': ask.admin } : {}, opt.headers || {}) }));
+  const api = (path, opt = {}) => fetch('/api/' + path, Object.assign({}, opt, { headers: Object.assign({ 'content-type': 'application/json' }, ask.admin ? { 'x-admin-password': encodeURIComponent(ask.admin.trim()) } : {}, opt.headers || {}) }));
   async function loadAsks() {
     try {
       const r = await api('asks');
-      if (r.status === 401) { ask.admin = ''; try { sessionStorage.removeItem('wr-admin'); } catch (e) {} ask.adminMsg = '관리자 비밀번호가 맞지 않아요.'; return loadAsks(); }
+      if (r.status === 401) { const j = await r.json().catch(() => ({})); ask.admin = ''; try { sessionStorage.removeItem('wr-admin'); } catch (e) {} ask.adminMsg = j.unset ? '서버에 관리자 비밀번호가 아직 없어요. Cloudflare에서 ADMIN_PASSWORD 를 (Secret 으로) 넣어 주세요.' : '관리자 비밀번호가 맞지 않아요.'; return loadAsks(); }
       if (!r.ok) throw 0;
       const j = await r.json();
       ask.posts = j.posts; ask.isAdmin = j.admin;

@@ -322,12 +322,26 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     </div>`;
   }
 
+  // 칸 너비에 맞는 그림을 고르게 해요: 칸이 크면 큰 그림(최대 1280), 작으면 작은 그림(420)
+  function tileCss() {
+    const m = document.querySelector('#assets .masonry') || document.querySelector('.masonry');
+    const W = m && m.clientWidth ? m.clientWidth : Math.min(innerWidth, 1000) - 60, c = colsNow();
+    return Math.ceil((W - 14 * (c - 1)) / c);
+  }
+  function resizeTiles() { const t = tileCss() + 'px'; document.querySelectorAll('.masonry img[srcset]').forEach(im => { im.sizes = t; }); }
+  addEventListener('resize', () => { clearTimeout(resizeTiles.t); resizeTiles.t = setTimeout(resizeTiles, 200); });
   function tiles(list, from, to) {
     let h = '';
+    const sz = tileCss();
     for (let i = from; i < to; i++) {
       const it = list && list[i], obj = it && typeof it === 'object';
       const u = it ? safeUrl(obj ? it.thumb : it) : '';
-      h += u ? `<img class="ph zoom" src="${esc(u)}" alt="${esc(obj && it.label ? it.label : '에셋 ' + (i + 1))}" loading="lazy" data-full="${esc(safeUrl(obj ? it.full : it))}"${obj && it.w ? ` width="${+it.w}" height="${+it.h}"` : ''}>` : `<div class="ph" style="aspect-ratio:${ratios[i % ratios.length]};background:${tints[(i * 5) % tints.length]}">에셋 ${i + 1}</div>`;
+      let ss = '';
+      if (obj && it.w && it.h && it.full !== it.thumb) {
+        const L = Math.max(it.w, it.h), tw = Math.round(it.w * Math.min(1, 420 / L)), fw = Math.round(it.w * Math.min(1, 1280 / L));
+        ss = ` srcset="${esc(u)} ${tw}w, ${esc(safeUrl(it.full))} ${fw}w" sizes="${sz}px" style="max-width:${fw}px;justify-self:center"`;
+      }
+      h += u ? `<img class="ph zoom"${ss} src="${esc(u)}" alt="${esc(obj && it.label ? it.label : '에셋 ' + (i + 1))}" loading="lazy" data-full="${esc(safeUrl(obj ? it.full : it))}"${obj && it.w ? ` width="${+it.w}" height="${+it.h}"` : ''}>` : `<div class="ph" style="aspect-ratio:${ratios[i % ratios.length]};background:${tints[(i * 5) % tints.length]}">에셋 ${i + 1}</div>`;
     }
     return h;
   }
@@ -545,7 +559,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     const sb = e.target.closest('[data-sort]');
     if (sb) { if (sb.dataset.sort === sortBy) sortRev = !sortRev; else { sortBy = sb.dataset.sort; sortRev = false; } try { localStorage.setItem('wr-sort', sortBy); localStorage.setItem('wr-sortrev', sortRev ? '1' : '0'); } catch (er) {} const y = sheet.scrollTop; route(); sheet.scrollTop = y; return; }
     const cb = e.target.closest('[data-cols]');
-    if (cb) { cols = +cb.dataset.cols; try { localStorage.setItem('wr-cols', cols); } catch (er) {} cb.parentNode.querySelectorAll('[data-cols]').forEach(b => b.setAttribute('aria-pressed', String(b === cb))); document.getElementById('assets').style.setProperty('--cols', cols); return; }
+    if (cb) { cols = +cb.dataset.cols; try { localStorage.setItem('wr-cols', cols); } catch (er) {} cb.parentNode.querySelectorAll('[data-cols]').forEach(b => b.setAttribute('aria-pressed', String(b === cb))); document.getElementById('assets').style.setProperty('--cols', cols); resizeTiles(); return; }
     const gb = e.target.closest('[data-grp]');
     if (gb) { gb.parentNode.querySelectorAll('[data-grp]').forEach(b => b.setAttribute('aria-pressed', String(b === gb))); window.WR.setGroup(+gb.dataset.grp); return; }
     const g = e.target.closest('[data-go]');

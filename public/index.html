@@ -165,7 +165,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 .wipdate{color:#8a5a36;font-size:14px}
 .colpick{display:flex;align-items:center;gap:4px;font-size:14px}
 .colpick button{border:2px solid #e3cdb0;background:#fff;color:var(--ink);border-radius:10px;width:36px;height:36px;font-size:15px}
-.sortpick{margin-left:auto}.sortpick button{width:auto;padding:0 10px}
+.sortpick{margin-left:auto}.sortpick .sr{font-size:12px;opacity:.85}.sortpick button{width:auto;padding:0 10px}
 .colpick button[aria-pressed="true"]{background:#7a5236;border-color:#7a5236;color:#fff6e8}
 .masonry .ph{display:block;width:100%}
 .masonry img.ph{height:auto;cursor:zoom-in;background:#f3e3cc}
@@ -212,14 +212,16 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   });
   [...SITE.characters, ...(SITE.hidden || [])].forEach(c => { c.extraAssets = (c.extraAssets || []).concat(c._extra || []); if (!c.image && c.extraAssets.length) c.image = c.extraAssets[0].thumb; });
   let cols = 0; try { cols = +localStorage.getItem('wr-cols') || 0; } catch (e) {}
-  let sortBy = 'date'; try { sortBy = localStorage.getItem('wr-sort') === 'name' ? 'name' : 'date'; } catch (e) {}
+  let sortBy = 'date', sortRev = false; try { sortBy = localStorage.getItem('wr-sort') === 'name' ? 'name' : 'date'; sortRev = localStorage.getItem('wr-sortrev') === '1'; } catch (e) {}
   const dkey = w => (w.date || '').replace(/[^0-9]/g, '');
   function sortedIdx(list) {
     const idx = list.map((w, i) => i);
-    if (sortBy === 'name') { const nk = w => w.name.replace(/[\[\]()]/g, '').trim(); return idx.sort((a, b) => nk(list[a]).localeCompare(nk(list[b]), 'ko')); }
-    return idx.sort((a, b) => { const x = dkey(list[a]), y = dkey(list[b]); if (!x !== !y) return x ? -1 : 1; return y.localeCompare(x) || a - b; });
+    const dir = sortRev ? -1 : 1;
+    if (sortBy === 'name') { const nk = w => w.name.replace(/[\[\]()]/g, '').trim(); return idx.sort((a, b) => dir * nk(list[a]).localeCompare(nk(list[b]), 'ko')); }
+    // 공개일: 기본은 최신순, 한 번 더 누르면 오래된 순. 공개일이 없는 캐릭터는 늘 맨 뒤
+    return idx.sort((a, b) => { const x = dkey(list[a]), y = dkey(list[b]); if (!x !== !y) return x ? -1 : 1; return dir * y.localeCompare(x) || a - b; });
   }
-  const sortPick = () => `<div class="colpick sortpick jua" role="group" aria-label="정렬"><span class="muted">정렬</span>${[['date', '공개일순'], ['name', '이름순']].map(([k, l]) => `<button type="button" data-sort="${k}" aria-pressed="${k === sortBy}">${l}</button>`).join('')}</div>`;
+  const sortPick = () => `<div class="colpick sortpick jua" role="group" aria-label="정렬"><span class="muted">정렬</span>${[['date', '공개일', ['최신순', '오래된순']], ['name', '이름', ['가나다순', '역순']]].map(([k, l, d]) => { const on = k === sortBy; return `<button type="button" data-sort="${k}" aria-pressed="${on}" title="${on ? '한 번 더 누르면 순서가 뒤집혀요' : ''}">${l}${on ? ` ${sortRev ? '↑' : '↓'} <span class="sr">${d[sortRev ? 1 : 0]}</span>` : ''}</button>`; }).join('')}</div>`;
   const colsNow = () => cols || (innerWidth < 600 ? 2 : 3);
   const platforms = SITE.platforms;
   const tints = ['#f6e3d3','#e3ecdd','#e2e8f1','#f8ebc9','#f3dde0','#ece3f4'];
@@ -541,7 +543,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     const z = e.target.closest('[data-full]');
     if (z) { window.WR.openImage(z.dataset.full, z.getAttribute('src')); return; }
     const sb = e.target.closest('[data-sort]');
-    if (sb) { sortBy = sb.dataset.sort; try { localStorage.setItem('wr-sort', sortBy); } catch (er) {} const y = sheet.scrollTop; route(); sheet.scrollTop = y; return; }
+    if (sb) { if (sb.dataset.sort === sortBy) sortRev = !sortRev; else { sortBy = sb.dataset.sort; sortRev = false; } try { localStorage.setItem('wr-sort', sortBy); localStorage.setItem('wr-sortrev', sortRev ? '1' : '0'); } catch (er) {} const y = sheet.scrollTop; route(); sheet.scrollTop = y; return; }
     const cb = e.target.closest('[data-cols]');
     if (cb) { cols = +cb.dataset.cols; try { localStorage.setItem('wr-cols', cols); } catch (er) {} cb.parentNode.querySelectorAll('[data-cols]').forEach(b => b.setAttribute('aria-pressed', String(b === cb))); document.getElementById('assets').style.setProperty('--cols', cols); return; }
     const gb = e.target.closest('[data-grp]');

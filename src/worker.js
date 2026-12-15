@@ -97,7 +97,24 @@ async function listAsks(request, env) {
   return json({ posts, admin: adm === 'ok' });
 }
 
-async function createAsk(request, env) {
+// ----- 새 글 알림 (Cloudflare 비밀 변수 중 설정된 것만 보내요) -----
+// DISCORD_WEBHOOK: 디스코드 채널 웹후크 주소
+// NTFY_TOPIC: ntfy 앱에서 구독할 주제 이름 (남이 못 맞히게 길게)
+// TELEGRAM_TOKEN + TELEGRAM_CHAT_ID: 텔레그램 봇
+async function notify(env, origin, p) {
+  const head = p.private ? '🔒 ASK에 비밀글이 올라왔어요' : '💌 ASK에 새 글이 올라왔어요';
+  const lines = [head, p.private ? `작성자: ${p.nick}` : `${p.nick} · ${p.title}`];
+  if (!p.private && p.body) lines.push(p.body.length > 120 ? p.body.slice(0, 120) + '…' : p.body);
+  if (p.imgs) lines.push(`그림 ${p.imgs}장`);
+  const link = origin + '/#ask', text = lines.join('\n') + '\n' + link;
+  const jobs = [];
+  if (env.DISCORD_WEBHOOK) jobs.push(fetch(env.DISCORD_WEBHOOK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: text.slice(0, 1900), allowed_mentions: { parse: [] } }) }));
+  if (env.NTFY_TOPIC) jobs.push(fetch('https://ntfy.sh/' + encodeURIComponent(env.NTFY_TOPIC), { method: 'POST', headers: { 'Title': encodeURIComponent(head), 'Click': link, 'Tags': 'love_letter' }, body: lines.slice(1).join('\n') }));
+  if (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT_ID) jobs.push(fetch('https://api.telegram.org/bot' + env.TELEGRAM_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }) }));
+  await Promise.allSettled(jobs);
+}
+
+async function createAsk(request, env, ctx) {
   let b;
   try { b = await request.json(); } catch (e) { return json({ error: '잘못된 요청이에요.' }, 400); }
   const nick = String(b.nick || '').trim().slice(0, 20) || '익명';
@@ -115,6 +132,8 @@ async function createAsk(request, env) {
   await env.DB.prepare('INSERT INTO asks (id, nick, title, body, private, salt, pw_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, nick, title, body, priv ? 1 : 0, salt, hash, Date.now()).run();
   const err = await updateImgs(env, id, 'q', b.images, null);
+  const job = notify(env, new URL(request.url).origin, { nick, title, body, private: priv, imgs: err ? 0 : imgs.length }).catch(() => {});
+  if (ctx && ctx.waitUntil) ctx.waitUntil(job);
   if (err) return json({ error: err, id }, 400);
   return json({ id });
 }
@@ -181,14 +200,14 @@ async function openAsk(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
       try {
         await ensureTable(env);
         if (url.pathname === '/api/asks') {
           if (request.method === 'GET') return listAsks(request, env);
-          if (request.method === 'POST') return createAsk(request, env);
+          if (request.method === 'POST') return createAsk(request, env, ctx);
           if (request.method === 'DELETE') return deleteAsk(request, env);
           if (request.method === 'PUT') return editAsk(request, env);
         }

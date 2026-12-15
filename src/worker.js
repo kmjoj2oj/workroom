@@ -17,9 +17,12 @@ function same(a, b) {
   return d === 0;
 }
 function adminState(request, env) {
-  const given = request.headers.get('x-admin-password');
+  let given = request.headers.get('x-admin-password');
   if (!given) return 'none';
-  return env.ADMIN_PASSWORD && same(given, env.ADMIN_PASSWORD) ? 'ok' : 'bad';
+  try { given = decodeURIComponent(given); } catch (e) {}
+  const want = String(env.ADMIN_PASSWORD || '').trim();
+  if (!want) return 'unset';
+  return same(given.trim(), want) ? 'ok' : 'bad';
 }
 
 let ready = false;
@@ -82,6 +85,7 @@ async function serveImg(request, env) {
 async function listAsks(request, env) {
   const adm = adminState(request, env);
   if (adm === 'bad') return json({ error: 'bad admin password' }, 401);
+  if (adm === 'unset') return json({ error: 'admin password not set', unset: true }, 401);
   const { results } = await env.DB.prepare('SELECT id, nick, title, body, private, created_at, reply, reply_at, edited_at, pw_hash FROM asks ORDER BY created_at DESC LIMIT 200').all();
   const posts = results.map(r => {
     const p = { id: r.id, nick: r.nick, private: !!r.private, at: r.created_at, title: r.title, body: r.body, reply: r.reply, replyAt: r.reply_at, edited: r.edited_at, hasReply: !!r.reply, canEdit: !!r.pw_hash };

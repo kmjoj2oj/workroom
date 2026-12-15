@@ -12,5 +12,7 @@
     { "binding": "DB", "database_name": "workroom-db", "database_id": "bc53ded3-15ae-47e2-a1d9-5042322e34e6" }
   ],
   "observability": { "enabled": true },
-  "keep_vars": true
+  "keep_vars": true,
+  // 올릴 때마다 에셋 폴더를 훑어서 그림 변환 + 목록(public/assets-data.js)을 만들어요
+  "build": { "command": "npm install --no-audit --no-fund && node tools/build-assets.mjs" }
 }

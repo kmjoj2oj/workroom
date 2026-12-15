@@ -196,22 +196,23 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   const SITE = window.SITE;
   // 이미지 목록(assets-data.js)을 캐릭터에 연결해요. site-data.js 의 id 로 찾아요.
   const ASSETS = window.ASSETS || {};
-  // site-data.js 의 extra: ['img/extra/파일.webp'] 도 '추가 에셋'으로 보여 줘요
+  // 에셋은 두 갈래: SFW (img/c/id/sfw/) · 이벤트 (img/c/id/event/). NSFW 는 사이트에 안 올리고 포스타입으로 연결해요.
+  // site-data.js 의 extra: ['img/파일.webp'] 는 SFW 뒤에 붙어요.
+  const CATS = [['sfw', 'SFW'], ['event', '이벤트']];
   [...SITE.characters, ...(SITE.hidden || [])].forEach(c => {
-    c.extraAssets = [];
-    c._extra = (c.extra || []).filter(Boolean).map(u => ({ full: u, thumb: u, label: '추가 에셋' }));
-  });
-  [...SITE.characters, ...(SITE.hidden || [])].forEach(c => {
-    const a = c.id && ASSETS[c.id];
-    if (!a) return;
-    const base = 'img/c/' + c.id + '/';
-    const all = a.groups.map(g => ({ name: g.name, items: g.items.map(([f, label, w, h]) => ({ full: base + f, thumb: base + 't/' + f, label, w, h })) }));
-    c.groups = all.filter(g => g.name !== '추가 에셋');
+    const a = (c.id && ASSETS[c.id]) || {};
+    c.groups = CATS.map(([k, label]) => {
+      const base = 'img/c/' + c.id + '/' + k + '/';
+      const items = (a[k] || []).map(([f, l, w, h]) => ({ full: base + f, thumb: base + 't/' + f, label: l, w, h }));
+      if (k === 'sfw') (c.extra || []).filter(Boolean).forEach(u => items.push({ full: u, thumb: u, label: 'SFW' }));
+      return { key: k, name: label, items };
+    });
     c.assets = c.groups.flatMap(g => g.items);
-    c.extraAssets = all.filter(g => g.name === '추가 에셋').flatMap(g => g.items);
-    if (!c.image && c.assets.length) c.image = c.cover ? base + 't/' + c.cover : c.assets[0].thumb;
+    if (!c.image && c.assets.length) {
+      const hit = c.cover && c.assets.find(it => it.full.endsWith('/' + c.cover));
+      c.image = (hit || c.assets[0]).thumb;
+    }
   });
-  [...SITE.characters, ...(SITE.hidden || [])].forEach(c => { c.extraAssets = (c.extraAssets || []).concat(c._extra || []); if (!c.image && c.extraAssets.length) c.image = c.extraAssets[0].thumb; });
   let cols = 0; try { cols = +localStorage.getItem('wr-cols') || 0; } catch (e) {}
   let sortBy = 'date', sortRev = false; try { sortBy = localStorage.getItem('wr-sort') === 'name' ? 'name' : 'date'; sortRev = localStorage.getItem('wr-sortrev') === '1'; } catch (e) {}
   const dkey = w => (w.date || '').replace(/[^0-9]/g, '');
@@ -354,7 +355,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   }
   async function zipAll(btn) {
     const w = window.WR.curWork; if (!w) return;
-    const list = [...(w.assets || []), ...(w.extraAssets || [])].map(it => typeof it === 'object' ? it.full : it).filter(Boolean);
+    const list = (w.assets || []).map(it => typeof it === 'object' ? it.full : it).filter(Boolean);
     const msg = document.getElementById('zipmsg'), files = [], used = new Set();
     btn.disabled = true;
     try {
@@ -401,16 +402,14 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         <div>${w.date ? `<p class="date jua">공개일 ${esc(w.date)}</p>` : ''}<h2 class="jua">${esc(w.name)}</h2>
         <div class="tags">${fromTrash || isH ? '' : `<span>${esc(p.name)}</span>`}${(w.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
         ${w.intro ? `<p class="intro">${esc(w.intro)}</p>` : ''}
+        ${fromTrash || (isH && !safeUrl(w.postype)) ? '' : `<div class="adult"><p><b class="jua" style="color:var(--ink)">NSFW 에셋</b> · 포스타입에서 성인인증 후 볼 수 있어요.</p><a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype) || safeUrl(SITE.postype) || 'https://www.postype.com')}" target="_blank" rel="noopener">NSFW는 여기로 →</a></div>`}
         <div class="row">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : ''}<a class="btn line jua" href="#assets">↓ ${fromTrash ? '남은 ' : ''}에셋 보기</a></div></div></div>
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px;--cols:${colsNow()}">
-        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n + ((w.extraAssets || []).length) > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}</div>
+        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}</div>
           <div class="colpick jua" role="group" aria-label="한 줄에 몇 장씩 볼까요"><span class="muted">한 줄에</span>${[1, 2, 3, 4].map(k => `<button type="button" data-cols="${k}" aria-pressed="${k === colsNow()}">${k}</button>`).join('')}</div></div>
-        ${w.groups && w.groups.length > 1 ? `<div class="gtabs jua" role="group" aria-label="인물별로 보기"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${w.groups.map((g, gi) => `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`).join('')}</div>` : ''}
+        <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`).join('')}</div>
         <div class="masonry" id="mas"></div>
         <div id="more" class="muted" style="text-align:center">${n > 12 ? '더 불러오는 중…' : ''}</div>
-        ${w.extraAssets && w.extraAssets.length ? `<div class="row" style="gap:10px;margin-top:10px;border-top:2px dashed var(--line);padding-top:20px"><h3 class="jua" style="margin:0;font-size:26px">추가 에셋</h3><span class="muted">${w.extraAssets.length}장</span></div>
-        <div class="masonry">${tiles(w.extraAssets, 0, w.extraAssets.length)}</div>` : ''}
-        <div class="adult"><p>이 캐릭터의 성인 에셋은 포스타입에서 성인인증 후 볼 수 있어요.</p><a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype) || safeUrl(SITE.postype) || 'https://www.postype.com')}" target="_blank" rel="noopener">포스타입 바로가기</a></div>
       </section>
     </div>`;
   }
@@ -702,7 +701,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         if (io) { io.disconnect(); io = null; }
         let shown = Math.min(cur.length, 12);
         mas.innerHTML = tiles(cur, 0, shown);
-        more.textContent = cur.length > shown ? '더 불러오는 중…' : '';
+        more.textContent = cur.length > shown ? '더 불러오는 중…' : cur.length ? '' : '이 분류엔 아직 에셋이 없어요.';
         if (cur.length > shown) {
           io = new IntersectionObserver(es => {
             if (!es[0].isIntersecting) return;
@@ -737,7 +736,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   let lbTicket = 0;
   // 저장할 때 파일 이름: img/c/gujaegyeom/003.webp → 구재겸-003.webp
   function dlName(src) {
-    const m = String(src).match(/img\/c\/([^/]+)\/(?:t\/)?([^/?#]+)$/);
+    const m = decodeURIComponent(String(src)).match(/img\/c\/([^/]+)\/(?:(?:sfw|event)\/)?(?:t\/)?([^/?#]+)$/);
     if (m) { const c = [...SITE.characters, ...(SITE.hidden || [])].find(x => x.id === m[1]); return ((c ? c.name : m[1]) + '-' + m[2]).replace(/[\\/:*?"<>|]/g, '_'); }
     if (/\/api\/asks\/img/.test(src)) return 'ask-' + (src.split('id=')[1] || 'image').slice(0, 8) + '.webp';
     return decodeURIComponent(String(src).split('/').pop().split('?')[0]) || 'image.webp';

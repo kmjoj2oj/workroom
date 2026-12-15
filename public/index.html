@@ -539,7 +539,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 
   sheet.addEventListener('click', async e => {
     const z = e.target.closest('[data-full]');
-    if (z) { window.WR.openImage(z.dataset.full); return; }
+    if (z) { window.WR.openImage(z.dataset.full, z.getAttribute('src')); return; }
     const sb = e.target.closest('[data-sort]');
     if (sb) { sortBy = sb.dataset.sort; try { localStorage.setItem('wr-sort', sortBy); } catch (er) {} const y = sheet.scrollTop; route(); sheet.scrollTop = y; return; }
     const cb = e.target.closest('[data-cols]');
@@ -658,11 +658,23 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   window.WR.openTrash = () => { location.hash = 'trash'; };
   window.WR.openAsk = () => { location.hash = 'ask'; };
   const lb = document.getElementById('lightbox');
-  window.WR.openImage = src => {
+  let lbTicket = 0;
+  // 이전 그림이 잠깐 보이지 않게, 열 때마다 새 그림 칸을 만들어요.
+  // 작은 그림(thumb)이 있으면 먼저 그걸 보여 주고, 큰 그림이 다 오면 바꿔요.
+  window.WR.openImage = (src, thumb) => {
     if (!safeUrl(src)) return;
-    lb.querySelector('img').src = src; lb.hidden = false; window.WR.paused = true; lb.querySelector('.lbx').focus();
+    const t = ++lbTicket, old = lb.querySelector('img'), img = document.createElement('img');
+    img.alt = old ? old.alt : '그림';
+    if (thumb && safeUrl(thumb) && thumb !== src) { img.src = thumb; img.style.width = 'min(92vw,900px)'; img.style.objectFit = 'contain'; }
+    else img.style.visibility = 'hidden';
+    if (old) old.replaceWith(img); else lb.appendChild(img);
+    const full = new Image();
+    full.onload = () => { if (t !== lbTicket) return; img.src = src; img.style.width = ''; img.style.objectFit = ''; img.style.visibility = ''; };
+    full.onerror = () => { if (t === lbTicket) img.style.visibility = ''; };
+    full.src = src;
+    lb.hidden = false; window.WR.paused = true; lb.querySelector('.lbx').focus();
   };
-  const closeLb = () => { lb.hidden = true; window.WR.paused = sheet.classList.contains('on'); };
+  const closeLb = () => { lbTicket++; lb.hidden = true; window.WR.paused = sheet.classList.contains('on'); };
   lb.addEventListener('click', e => { if (e.target !== lb.querySelector('img')) closeLb(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.hidden) closeLb(); });
   window.WR.openPC = id => {

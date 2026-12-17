@@ -265,11 +265,11 @@ function rowsToChars(rows) {
 }
 // ----- 비설 뽑기: 시트의 '비설' 탭 (캐릭터 | 비설 | 숨김) -----
 // 기계마다 탭이 따로예요. 이름은 둘 중 아무거나 쓰면 돼요
-const SECRET_TABS = { hol: ['비설', '홀와몰 비설'], crack: ['크랙 비설', '므엉 비설'] };
+const SECRET_TABS = { hol: ['홀와몰 TMI', '비설', '홀와몰 비설'], crack: ['김므엉 TMI', '므엉 TMI', '크랙 비설', '므엉 비설'] };
 function rowsToSecrets(rows) {
   if (!rows.length) return null;
   const head = rows[0].map(h => h.trim());
-  const ti = head.findIndex(h => /^비설(\s*내용)?$/.test(h)); // 다른 탭이 잘못 와도 섞이지 않게 '비설' 칸이 꼭 있어야 해요
+  const ti = head.findIndex(h => /^(비설|TMI)(\s*내용)?$/i.test(h)); // 다른 탭이 잘못 와도 섞이지 않게 'TMI'(또는 '비설') 칸이 꼭 있어야 해요
   if (ti < 0) return null;
   const wi = head.findIndex(h => /캐릭터|이름/.test(h)), ii = head.findIndex(h => COLS.id.test(h)), hi = head.findIndex(h => COLS.hide.test(h));
   const get = (r, i) => (i >= 0 ? String(r[i] || '').trim() : '');

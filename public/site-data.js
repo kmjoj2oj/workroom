@@ -8,7 +8,7 @@ window.SITE = {
   // ===== 구글 시트 연결 =====
   // 캐릭터 목록 구글 시트 주소. 넣어 두면 공개 캐릭터는 시트 내용을 따라가요 (고치고 5분 안에 반영).
   // 시트는 공유 → '링크가 있는 모든 사용자' · 뷰어 로 해 두어야 해요. 비워 두면 아래 characters 목록을 써요.
-  sheet: '',
+  sheet: 'https://docs.google.com/spreadsheets/d/1B8_W_FfgbXpDVdT2ghx_HsHq6MRGnm4WspeTxDGT5OY/edit',
 
   // ===== 방 꾸미기 =====
   // 색은 '#' + 6자리 코드로 적어요. (예: '#f4e6d1') 색 코드는 구글에 "color picker" 검색하면 고를 수 있어요.

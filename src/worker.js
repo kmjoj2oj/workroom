@@ -33,12 +33,6 @@ async function ensureTable(env) {
   for (const c of ['reply TEXT', 'reply_at INTEGER', 'edited_at INTEGER', 'notify_email TEXT', 'mailed_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE asks ADD COLUMN ' + c).run(); } catch (e) { /* already there */ }
   }
-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS gacha_log (who TEXT, at INTEGER)').run();
-  for (const c of ['prize TEXT', 'win INTEGER', 'code TEXT']) {
-    try { await env.DB.prepare('ALTER TABLE gacha_log ADD COLUMN ' + c).run(); } catch (e) { /* already there */ }
-  }
-  await env.DB.prepare('CREATE INDEX IF NOT EXISTS gacha_log_who ON gacha_log (who, at)').run();
-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS gacha_wins (code TEXT PRIMARY KEY, prize TEXT, at INTEGER, used INTEGER DEFAULT 0)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS ask_images (id TEXT PRIMARY KEY, ask_id TEXT, kind TEXT, mime TEXT, data TEXT, w INTEGER, h INTEGER, created_at INTEGER)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS ask_images_ask ON ask_images (ask_id)').run();
   ready = true;
@@ -269,54 +263,18 @@ function rowsToChars(rows) {
     hide: /^(o|y|yes|true|숨김|✓|✔|1)$/i.test(get(r, 'hide')),
   })).filter(c => c.name && !c.hide);
 }
-// ----- 뽑기: 확률은 public/gacha.json, 결과는 서버에서 정해요 (화면에서 조작 불가) -----
-const GACHA_DEFAULT = [{ name: '꽝', percent: 80 }, { name: '에셋 1장 교환권', percent: 20, win: true }];
-// 기본: IP당 하루 1번 (한국 시간 밤 12시에 초기화). gacha.json 의 perDay 로 바꿀 수 있어요
-async function gachaConf(request, env) {
-  let prizes = GACHA_DEFAULT, perDay = 1;
-  try {
-    const j = await (await env.ASSETS.fetch(new Request(new URL('/gacha.json', request.url)))).json();
-    const list = (j.prizes || []).filter(p => p && p.name && Number(p.percent) > 0);
-    if (list.length) prizes = list.map(p => ({ name: String(p.name).slice(0, 40), percent: Number(p.percent), win: !!p.win }));
-    if (Number(j.perDay) >= 1) perDay = Math.floor(Number(j.perDay));
-  } catch (e) {}
-  return { prizes, perDay };
+// ----- 비설 뽑기: 시트의 '비설' 탭 (캐릭터 | 비설 | 숨김) -----
+const SECRET_TAB = '비설';
+function rowsToSecrets(rows) {
+  if (!rows.length) return null;
+  const head = rows[0].map(h => h.trim());
+  const ti = head.findIndex(h => /^비설(\s*내용)?$/.test(h)); // 다른 탭이 잘못 와도 섞이지 않게 '비설' 칸이 꼭 있어야 해요
+  if (ti < 0) return null;
+  const wi = head.findIndex(h => /캐릭터|이름/.test(h)), ii = head.findIndex(h => COLS.id.test(h)), hi = head.findIndex(h => COLS.hide.test(h));
+  const get = (r, i) => (i >= 0 ? String(r[i] || '').trim() : '');
+  return rows.slice(1).map(r => ({ who: get(r, wi), id: get(r, ii).toLowerCase().replace(/[^a-z0-9_-]/g, ''), text: get(r, ti).slice(0, 2000), hide: /^(o|y|yes|true|숨김|✓|✔|1)$/i.test(get(r, hi)) }))
+    .filter(x => x.text && !x.hide).map(({ hide, ...x }) => x);
 }
-const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
-async function drawGacha(request, env) {
-  const now = Date.now(), day = Math.floor((now + 9 * 3600000) / 86400000); // 한국 날짜
-  // IP는 저장하지 않고, 날짜마다 바뀌는 해시만 남겨요
-  const who = b64(await crypto.subtle.digest('SHA-256', enc.encode('wr-gacha|' + day + '|' + (request.headers.get('cf-connecting-ip') || '-')))).slice(0, 24);
-  const { prizes, perDay } = await gachaConf(request, env), total = prizes.reduce((a, p) => a + p.percent, 0);
-  const odds = prizes.map(p => ({ name: p.name, percent: Math.round(p.percent / total * 1000) / 10 }));
-  const done = (await env.DB.prepare('SELECT prize, win, code, at FROM gacha_log WHERE who = ? AND prize IS NOT NULL ORDER BY at DESC').bind(who).all()).results || [];
-  if (done.length >= perDay) {
-    const last = done.find(d => d.win) || done[0];
-    return json({ already: true, perDay, prize: last.prize, win: !!last.win, code: last.code || null, at: last.at, odds });
-  }
-  let r = rand() * total, pick = prizes[prizes.length - 1];
-  for (const p of prizes) { if ((r -= p.percent) < 0) { pick = p; break; } }
-  let code = null;
-  if (pick.win) {
-    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', c = crypto.getRandomValues(new Uint8Array(8));
-    code = Array.from(c, (x, i) => (i === 4 ? '-' : '') + A[x % 32]).join('');
-    await env.DB.prepare('INSERT INTO gacha_wins (code, prize, at, used) VALUES (?, ?, ?, 0)').bind(code, pick.name, now).run();
-  }
-  await env.DB.prepare('INSERT INTO gacha_log (who, at, prize, win, code) VALUES (?, ?, ?, ?, ?)').bind(who, now, pick.name, pick.win ? 1 : 0, code).run();
-  if (rand() < 0.05) await env.DB.prepare('DELETE FROM gacha_log WHERE at < ?').bind(now - 3 * 86400000).run();
-  return json({ prize: pick.name, win: pick.win, code, at: now, perDay, left: perDay - done.length - 1, odds });
-}
-async function checkGacha(request, env) {
-  if (adminState(request, env) !== 'ok') return json({ error: '관리자만 확인할 수 있어요.' }, 403);
-  const b = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
-  const code = String(b.code || new URL(request.url).searchParams.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const norm = code.length === 8 ? code.slice(0, 4) + '-' + code.slice(4) : code;
-  const row = await env.DB.prepare('SELECT code, prize, at, used FROM gacha_wins WHERE code = ?').bind(norm).first();
-  if (!row) return json({ ok: false });
-  if (b.use) await env.DB.prepare('UPDATE gacha_wins SET used = ? WHERE code = ?').bind(Date.now(), norm).run();
-  return json({ ok: true, code: row.code, prize: row.prize, at: row.at, used: b.use ? Date.now() : row.used });
-}
-
 async function sheetData(request, env, ctx) {
   const out = body => new Response(body, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
   try {
@@ -338,7 +296,16 @@ async function sheetData(request, env, ctx) {
         if (list) platforms[tab] = list;
       } catch (e) {} finally { clearTimeout(t); }
     }));
-    const js = 'window.SHEET = ' + JSON.stringify({ at: Date.now(), platforms }) + ';\n';
+    let secrets = null;
+    {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+      try {
+        const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(SECRET_TAB)}`, { signal: ctl.signal });
+        const txt = r.ok ? await r.text() : '';
+        if (txt && !/^\s*</.test(txt)) secrets = rowsToSecrets(parseCsv(txt));
+      } catch (e) {} finally { clearTimeout(t); }
+    }
+    const js = 'window.SHEET = ' + JSON.stringify({ at: Date.now(), platforms, secrets }) + ';\n';
     if (Object.keys(platforms).length) ctx.waitUntil(cache.put(key, new Response(js, { headers: { 'cache-control': 'max-age=300' } })));
     return out(js);
   } catch (e) {
@@ -361,8 +328,6 @@ export default {
         if (url.pathname === '/api/asks/reply' && request.method === 'POST') return replyAsk(request, env, ctx);
         if (url.pathname === '/api/asks/open' && request.method === 'POST') return openAsk(request, env);
         if (url.pathname === '/api/asks/img' && request.method === 'GET') return serveImg(request, env);
-        if (url.pathname === '/api/gacha' && request.method === 'POST') return drawGacha(request, env);
-        if (url.pathname === '/api/gacha/check' && request.method === 'POST') return checkGacha(request, env);
         return json({ error: 'not found' }, 404);
       } catch (e) {
         return json({ error: '서버에서 문제가 생겼어요.' }, 500);

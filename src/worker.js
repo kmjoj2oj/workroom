@@ -199,6 +199,73 @@ async function openAsk(request, env) {
   return json({ title: chk.row.title, body: chk.row.body, reply: chk.row.reply, replyAt: chk.row.reply_at, imgs: x ? x.q : [], replyImgs: x ? x.r : [] });
 }
 
+// ----- 구글 시트 → 캐릭터 목록 (sheet-data.js) -----
+// site-data.js 의 sheet: '구글 시트 주소' 를 읽어서, 탭(크랙/케이브덕/로판/루모/유니챗)마다 표를 가져와요.
+// 시트는 '링크가 있는 모든 사용자 - 뷰어' 로 공유돼 있어야 해요. 5분 동안 저장해 두고 써요.
+const SHEET_TABS = ['크랙', '케이브덕', '로판', '루모', '유니챗'];
+function parseCsv(t) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cur); cur = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += ch;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+function sheetDate(v) {
+  const n = String(v || '').match(/\d+/g);
+  if (!n || n.length < 3) return '';
+  let [a, b, c] = n.map(Number);
+  if (a < 1000 && c >= 1000) [a, b, c] = [c, a, b]; // 11/12/2026 꼴
+  return `${a}.${String(b).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
+}
+const COLS = { date: /공개일|제작일|등록일|날짜/, name: /^제목$|이름/, intro: /소개/, link: /캐릭터\s*링크|^링크$|주소/, id: /에셋\s*id|에셋\s*폴더|^id$/i, tags: /^태그$/, postype: /포스타입|포타/, cover: /대표/, hide: /숨김/ };
+function rowsToChars(rows) {
+  if (!rows.length) return [];
+  const head = rows[0].map(h => h.trim()), idx = {};
+  for (const k in COLS) idx[k] = head.findIndex(h => COLS[k].test(h));
+  if (idx.name < 0) return null;
+  const get = (r, k) => (idx[k] >= 0 ? String(r[idx[k]] || '').trim() : '');
+  return rows.slice(1).map(r => ({
+    name: get(r, 'name'), date: sheetDate(get(r, 'date')), intro: get(r, 'intro'), link: get(r, 'link'),
+    id: get(r, 'id').toLowerCase().replace(/[^a-z0-9_-]/g, ''), postype: get(r, 'postype'), cover: get(r, 'cover'),
+    tags: get(r, 'tags') ? get(r, 'tags').split(/[,#]/).map(x => x.trim()).filter(Boolean).slice(0, 12) : null,
+    hide: /^(o|y|yes|true|숨김|✓|✔|1)$/i.test(get(r, 'hide')),
+  })).filter(c => c.name && !c.hide);
+}
+async function sheetData(request, env, ctx) {
+  const out = body => new Response(body, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
+  try {
+    const cache = caches.default, key = new Request(new URL('/__sheet-cache', request.url).toString());
+    const hit = await cache.match(key);
+    if (hit && new URL(request.url).searchParams.get('fresh') === null) return out(await hit.text());
+    const sd = await (await env.ASSETS.fetch(new Request(new URL('/site-data.js', request.url)))).text();
+    const m = sd.match(/sheet\s*:\s*['"]([^'"]+)['"]/), id = m && (m[1].match(/\/d\/([a-zA-Z0-9_-]{20,})/) || [])[1];
+    if (!id) return out('window.SHEET = null; // site-data.js 에 sheet 주소가 없어요\n');
+    const platforms = {};
+    await Promise.all(SHEET_TABS.map(async tab => {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+      try {
+        const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(tab)}`, { signal: ctl.signal });
+        if (!r.ok) return;
+        const txt = await r.text();
+        if (/^\s*</.test(txt)) return; // 공유가 안 돼서 로그인 화면이 온 경우
+        const list = rowsToChars(parseCsv(txt));
+        if (list) platforms[tab] = list;
+      } catch (e) {} finally { clearTimeout(t); }
+    }));
+    const js = 'window.SHEET = ' + JSON.stringify({ at: Date.now(), platforms }) + ';\n';
+    if (Object.keys(platforms).length) ctx.waitUntil(cache.put(key, new Response(js, { headers: { 'cache-control': 'max-age=300' } })));
+    return out(js);
+  } catch (e) {
+    return out('window.SHEET = null;\n');
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -219,6 +286,7 @@ export default {
         return json({ error: '서버에서 문제가 생겼어요.' }, 500);
       }
     }
+    if (url.pathname === '/sheet-data.js') return sheetData(request, env, ctx);
     return env.ASSETS.fetch(request);
   }
 };

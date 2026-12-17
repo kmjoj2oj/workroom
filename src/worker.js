@@ -30,7 +30,7 @@ async function ensureTable(env) {
   if (ready) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS asks (id TEXT PRIMARY KEY, nick TEXT, title TEXT, body TEXT, private INTEGER DEFAULT 0, salt TEXT, pw_hash TEXT, created_at INTEGER)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS asks_created ON asks (created_at)').run();
-  for (const c of ['reply TEXT', 'reply_at INTEGER', 'edited_at INTEGER']) {
+  for (const c of ['reply TEXT', 'reply_at INTEGER', 'edited_at INTEGER', 'notify_email TEXT', 'mailed_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE asks ADD COLUMN ' + c).run(); } catch (e) { /* already there */ }
   }
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS ask_images (id TEXT PRIMARY KEY, ask_id TEXT, kind TEXT, mime TEXT, data TEXT, w INTEGER, h INTEGER, created_at INTEGER)').run();
@@ -114,6 +114,22 @@ async function notify(env, origin, p) {
   await Promise.allSettled(jobs);
 }
 
+// ----- 답글 알림 메일 (Brevo) -----
+// Cloudflare 비밀 변수: BREVO_API_KEY (Brevo API 키), MAIL_FROM (Brevo 에 인증한 보내는 메일 주소)
+// 메일 주소는 알림을 보낼 때만 쓰고, 목록·관리자 화면 어디에도 내보내지 않아요. 보내고 나면 지워요.
+const EMAIL_RE = /^[^\s@<>()",;:]{1,64}@[^\s@<>()",;:]{1,190}\.[a-z]{2,}$/i;
+async function sendReplyMail(env, origin, to) {
+  if (!env.BREVO_API_KEY || !env.MAIL_FROM) return false;
+  const link = origin + '/#ask';
+  const text = `작업실 ASK에 남겨주신 글에 답변이 달렸어요.\n아래 링크에서 확인해 보세요!\n\n${link}\n\n- 얼레벌레 작업실`;
+  const html = `<div style="font-family:sans-serif;line-height:1.7;color:#3f2c22"><p>작업실 ASK에 남겨주신 글에 답변이 달렸어요.<br>아래 버튼을 눌러 확인해 보세요!</p><p><a href="${link}" style="display:inline-block;background:#7a5236;color:#fff6e8;padding:10px 20px;border-radius:999px;text-decoration:none">답변 확인하러 가기</a></p><p style="font-size:13px;color:#8a6f5c">${link}<br>- 얼레벌레 작업실</p></div>`;
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST', headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: { name: '얼레벌레 작업실', email: env.MAIL_FROM }, to: [{ email: to }], subject: 'ASK 답변이 도착했습니다', textContent: text, htmlContent: html })
+  });
+  return r.ok;
+}
+
 async function createAsk(request, env, ctx) {
   let b;
   try { b = await request.json(); } catch (e) { return json({ error: '잘못된 요청이에요.' }, 400); }
@@ -127,10 +143,12 @@ async function createAsk(request, env, ctx) {
   const imgs = (Array.isArray(b.images) ? b.images : []).map(checkImg);
   if (imgs.some(x => !x)) return json({ error: '그림 파일을 읽지 못했어요. 다른 그림으로 해 주세요.' }, 400);
   if (imgs.length > MAX_IMGS) return json({ error: '그림은 ' + MAX_IMGS + '장까지 붙일 수 있어요.' }, 400);
+  const email = String(b.email || '').trim().slice(0, 254);
+  if (email && !EMAIL_RE.test(email)) return json({ error: '메일 주소를 다시 확인해 주세요.' }, 400);
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const { salt, hash } = await hashPw(pw);
-  await env.DB.prepare('INSERT INTO asks (id, nick, title, body, private, salt, pw_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, nick, title, body, priv ? 1 : 0, salt, hash, Date.now()).run();
+  await env.DB.prepare('INSERT INTO asks (id, nick, title, body, private, salt, pw_hash, created_at, notify_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, nick, title, body, priv ? 1 : 0, salt, hash, Date.now(), email || null).run();
   const err = await updateImgs(env, id, 'q', b.images, null);
   const job = notify(env, new URL(request.url).origin, { nick, title, body, private: priv, imgs: err ? 0 : imgs.length }).catch(() => {});
   if (ctx && ctx.waitUntil) ctx.waitUntil(job);
@@ -163,17 +181,25 @@ async function editAsk(request, env) {
   return json({ ok: true });
 }
 
-async function replyAsk(request, env) {
+async function replyAsk(request, env, ctx) {
   if (adminState(request, env) !== 'ok') return json({ error: '관리자만 답글을 달 수 있어요.' }, 403);
   let b;
   try { b = await request.json(); } catch (e) { return json({ error: '잘못된 요청이에요.' }, 400); }
   const reply = String(b.reply || '').trim().slice(0, 2000);
-  const exists = await env.DB.prepare('SELECT id FROM asks WHERE id = ?').bind(String(b.id || '')).first();
+  const exists = await env.DB.prepare('SELECT id, notify_email, mailed_at FROM asks WHERE id = ?').bind(String(b.id || '')).first();
   if (!exists) return json({ error: '없는 글이에요.' }, 404);
   const err = await updateImgs(env, String(b.id), 'r', b.images, b.removeImages);
   if (err) return json({ error: err }, 400);
   await env.DB.prepare('UPDATE asks SET reply = ?, reply_at = ? WHERE id = ?').bind(reply || null, reply ? Date.now() : null, String(b.id || '')).run();
-  return json({ ok: true });
+  // 처음 답글을 달 때 한 번만 메일을 보내요. 보내고 나면 주소는 지워요.
+  let mailed = null;
+  if ((reply || (Array.isArray(b.images) && b.images.length)) && exists.notify_email && !exists.mailed_at) {
+    const job = sendReplyMail(env, new URL(request.url).origin, exists.notify_email).then(ok => ok
+      ? env.DB.prepare('UPDATE asks SET mailed_at = ?, notify_email = NULL WHERE id = ?').bind(Date.now(), exists.id).run() : null).catch(() => {});
+    if (ctx && ctx.waitUntil) ctx.waitUntil(job);
+    mailed = env.BREVO_API_KEY && env.MAIL_FROM ? 'sending' : 'no-mail-setup';
+  }
+  return json({ ok: true, mailed });
 }
 
 async function deleteAsk(request, env) {
@@ -278,7 +304,7 @@ export default {
           if (request.method === 'DELETE') return deleteAsk(request, env);
           if (request.method === 'PUT') return editAsk(request, env);
         }
-        if (url.pathname === '/api/asks/reply' && request.method === 'POST') return replyAsk(request, env);
+        if (url.pathname === '/api/asks/reply' && request.method === 'POST') return replyAsk(request, env, ctx);
         if (url.pathname === '/api/asks/open' && request.method === 'POST') return openAsk(request, env);
         if (url.pathname === '/api/asks/img' && request.method === 'GET') return serveImg(request, env);
         return json({ error: 'not found' }, 404);

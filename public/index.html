@@ -1183,15 +1183,44 @@ const askLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.Mes
 const kotGlow = new THREE.PointLight(0xffb070, 0.8, 2.2, 2); kotGlow.position.set(0, 0.25, 0); kot.add(kotGlow);
 
 // more of the room: clock, easel, papers, boxes, corner plant, dust, steam
-const wallClock = new THREE.Group(); wallClock.position.set(6.0, 4.6, -3.86); scene.add(wallClock);
-box(0.9, 1.5, 0.22, 0x5c3b26, 0, 0, 0, wallClock);
-const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.04, 32), mat(0xfff6e8)); dial.rotation.x = Math.PI / 2; dial.position.set(0, 0.3, 0.13); wallClock.add(dial);
-const hourH = box(0.04, 0.18, 0.02, 0x3a2a22, 0, 0, 0, wallClock); const minH = box(0.03, 0.27, 0.02, 0x3a2a22, 0, 0, 0, wallClock);
-for (const h of [hourH, minH]) { h.geometry.translate(0, h.geometry.parameters.height / 2, 0); h.position.set(0, 0.3, 0.16); }
-box(0.6, 0.62, 0.05, 0x3f281a, 0, -0.38, 0.1, wallClock);
-const pend = new THREE.Group(); pend.position.set(0, -0.08, 0.15); wallClock.add(pend);
-box(0.03, 0.5, 0.02, 0xd8b45c, 0, -0.25, 0, pend, { metalness: 0.6, roughness: 0.3 });
-const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 20), mat(0xe8c36a, { metalness: 0.7, roughness: 0.25 })); disc.rotation.x = Math.PI / 2; disc.position.y = -0.52; pend.add(disc);
+// 둥근 벽시계: 숫자가 크게 보이는 밝은 판 + 나무 테두리 + 아래 작은 추
+const wallClock = new THREE.Group(); wallClock.position.set(6.05, 4.25, -3.86); scene.add(wallClock);
+const faceCv = document.createElement('canvas'); faceCv.width = faceCv.height = 512;
+{
+  const g = faceCv.getContext('2d'), c = 256;
+  g.fillStyle = '#fff8ec'; g.beginPath(); g.arc(c, c, 256, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#e9d6bb'; g.lineWidth = 10; g.beginPath(); g.arc(c, c, 236, 0, Math.PI * 2); g.stroke();
+  for (let i = 0; i < 60; i++) {
+    const a = i / 60 * Math.PI * 2, big = i % 5 === 0, r1 = big ? 196 : 210, r2 = 226;
+    g.strokeStyle = big ? '#5a3a26' : '#b89a7c'; g.lineWidth = big ? 9 : 4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(c + Math.sin(a) * r1, c - Math.cos(a) * r1); g.lineTo(c + Math.sin(a) * r2, c - Math.cos(a) * r2); g.stroke();
+  }
+  g.fillStyle = '#4a2f20'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let h = 1; h <= 12; h++) {
+    const a = h / 12 * Math.PI * 2, main = h % 3 === 0;
+    g.font = `bold ${main ? 74 : 52}px "Jua", "Apple SD Gothic Neo", sans-serif`;
+    g.fillText(String(h), c + Math.sin(a) * 152, c - Math.cos(a) * 152 + 4);
+  }
+  g.fillStyle = '#e8a0ac'; g.beginPath(); g.arc(c, c + 70, 14, 0, Math.PI * 2); g.fill();
+}
+const faceTex = new THREE.CanvasTexture(faceCv); faceTex.colorSpace = THREE.SRGBColorSpace; faceTex.anisotropy = 8;
+const R = 0.62;
+const rimC = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.09, R + 0.09, 0.14, 48), mat(0xb07a4c, { roughness: 0.55 })); rimC.rotation.x = Math.PI / 2; rimC.castShadow = true; wallClock.add(rimC);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(R + 0.06, 0.035, 12, 64), mat(0xe2b45c, { metalness: 0.55, roughness: 0.3 })); ring.position.z = 0.075; wallClock.add(ring);
+const dial = new THREE.Mesh(new THREE.CircleGeometry(R, 64), new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.7, emissive: 0xffffff, emissiveMap: faceTex, emissiveIntensity: 0.45 }));
+dial.position.z = 0.072; wallClock.add(dial);
+const handMat = mat(0x2f1f17, { roughness: 0.5 });
+function clockHand(len, wid) {
+  const sh = new THREE.Shape(); sh.moveTo(-wid / 2, -0.06); sh.lineTo(wid / 2, -0.06); sh.lineTo(wid * 0.3, len); sh.lineTo(0, len + 0.04); sh.lineTo(-wid * 0.3, len); sh.closePath();
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), handMat); wallClock.add(m); return m;
+}
+const hourH = clockHand(0.3, 0.07); hourH.position.z = 0.085;
+const minH = clockHand(0.46, 0.05); minH.position.z = 0.095;
+const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 20), mat(0xe2b45c, { metalness: 0.6, roughness: 0.3 })); cap.rotation.x = Math.PI / 2; cap.position.z = 0.105; wallClock.add(cap);
+box(0.32, 0.5, 0.12, 0xb07a4c, 0, -R - 0.3, -0.01, wallClock);
+const pend = new THREE.Group(); pend.position.set(0, -R - 0.1, 0.07); wallClock.add(pend);
+box(0.02, 0.28, 0.02, 0xe2b45c, 0, -0.14, 0, pend, { metalness: 0.6, roughness: 0.3 });
+const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.025, 20), mat(0xe8c36a, { metalness: 0.7, roughness: 0.25 })); disc.rotation.x = Math.PI / 2; disc.position.y = -0.3; pend.add(disc);
 
 const cardboard = 0xb88a5a;
 const tape = 0xe8d5b5;
@@ -1241,6 +1270,22 @@ const frameSpots = [
   { pos: [-3.78, 3.9, 0.2], size: [0.36, 0.46] },
   { pos: [-3.78, 3.1, 0.35], size: [0.36, 0.36] }
 ];
+// 나무 테두리까지 새로 만드는 액자 칸 (frames 4번째부터): 미공개 마네킹 위 벽 4개, 시계 옆 2개
+const NEW_FRAMES = [
+  { pos: [-3.8, 3.45, 1.05], size: [0.5, 0.66], wall: 'left' },
+  { pos: [-3.8, 3.95, 1.58], size: [0.34, 0.4], wall: 'left' },
+  { pos: [-3.8, 3.2, 1.6], size: [0.34, 0.28], wall: 'left' },
+  { pos: [-3.8, 2.72, 1.12], size: [0.4, 0.3], wall: 'left' },
+  { pos: [5.06, 4.86, -3.86], size: [0.38, 0.5], wall: 'back' },
+  { pos: [5.06, 3.95, -3.86], size: [0.46, 0.34], wall: 'back' }
+];
+NEW_FRAMES.forEach((f, i) => {
+  const [w, h] = f.size, g = new THREE.Group();
+  g.position.set(...f.pos); if (f.wall === 'left') g.rotation.y = Math.PI / 2; scene.add(g);
+  box(w + 0.12, h + 0.12, 0.06, [0x8a5a3b, 0x5c3b26, 0xb07a4c][i % 3], 0, 0, 0, g).castShadow = true;
+  box(w + 0.02, h + 0.02, 0.02, 0xf3e6d3, 0, 0, 0.025, g);
+  frameSpots.push({ group: g, size: [w, h] });
+});
 ((window.SITE && window.SITE.frames) || []).forEach((src, i) => {
   const spot = frameSpots[i];
   if (!spot || typeof src !== 'string' || !/^(img\/|https:\/\/)[^"'<>]+$/.test(src)) return;
@@ -1249,7 +1294,8 @@ const frameSpots = [
     const [fw, fh] = spot.size, ia = t.image.width / t.image.height, fa = fw / fh;
     if (ia > fa) { t.repeat.set(fa / ia, 1); t.offset.set((1 - fa / ia) / 2, 0); } else { t.repeat.set(1, ia / fa); t.offset.set(0, (1 - ia / fa) / 2); }
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.15 }));
-    pic.position.set(...spot.pos); pic.rotation.y = Math.PI / 2; scene.add(pic);
+    if (spot.group) { pic.position.set(0, 0, 0.04); spot.group.add(pic); }
+    else { pic.position.set(...spot.pos); pic.rotation.y = Math.PI / 2; scene.add(pic); }
     makeClickablePic(pic, src);
   });
 });
@@ -1525,7 +1571,7 @@ function tick() {
     lamps.forEach((l, i) => { l.intensity = NIGHT.lamp + Math.sin(time * 2.3 + i * 1.7) * 0.6; });
     screenLights[1].intensity = 2.0 + Math.sin(time * 6 + 2) * 0.15;
     pend.rotation.z = Math.sin(time * 2.6) * 0.28;
-    minH.rotation.z = -time * 0.05; hourH.rotation.z = -time * 0.004 - 1;
+    { const nw = new Date(), mm = nw.getMinutes() + nw.getSeconds() / 60; minH.rotation.z = -mm / 60 * Math.PI * 2; hourH.rotation.z = -((nw.getHours() % 12) + mm / 60) / 12 * Math.PI * 2; } // 진짜 지금 시각
     sconces.forEach((l, i) => { l.intensity = NIGHT.wall + Math.sin(time * (2.7 + i) + i) * 0.25; });
     curtains.forEach((c, i) => { c.rotation.x = Math.sin(time * 0.6 + i) * 0.02; });
     for (let i = 0; i < DUST; i++) {

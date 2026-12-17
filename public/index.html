@@ -1758,7 +1758,7 @@ function makeGacha(which, x, z, rotY, body, ink) {
   };
   return { g: gacha, spin, step };
 }
-const gachas = { hol: makeGacha('hol', 4.15, 0.65, -0.2, 0xe0566b, '#e0566b'), crack: makeGacha('crack', 5.1, 0.35, -0.35, 0xf2c14e, '#c98a1a') };
+const gachas = { hol: makeGacha('hol', 4.95, -1.55, -0.22, 0xe0566b, '#e0566b'), crack: makeGacha('crack', 6.2, -1.75, -0.35, 0xf2c14e, '#c98a1a') };
 window.WR.spinGacha = (which = 'hol') => gachas[which] && gachas[which].spin();
 function gachaStep() { gachas.hol.step(); gachas.crack.step(); }
 const pickables = [cat.root, bun.root, bin, mailbox, gachas.hol.g, gachas.crack.g, ...monitors, ...clickPics];

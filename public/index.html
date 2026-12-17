@@ -817,6 +817,14 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     const x = all[bag.pop()] || all[0]; gLast[which] = x.text; return x;
   }
   let gWhich = 'hol';
+  // 이름: 에셋id 로 캐릭터 목록에서 찾은 이름이 먼저, 없으면 시트에 쓴 이름 (날짜처럼 생긴 건 빼요)
+  function secretName(x) {
+    const key = (x.id || '').toLowerCase();
+    if (key) for (const list of works) for (const w of list) if (w.id === key && w.name) return w.name;
+    if (key) for (const w of hidden) if (w.id === key && w.name) return w.name;
+    const nm = (x.who || '').trim();
+    return /^\d{2,4}[-./년\s]+\d{1,2}([-./월\s]+\d{1,2})?/.test(nm) ? '' : nm;
+  }
   function findWork(x) {
     const key = (x.id || '').toLowerCase(), nm = (x.who || '').replace(/\s/g, '');
     for (let fi = 0; fi < works.length; fi++) for (let wi = 0; wi < works[fi].length; wi++) {
@@ -834,7 +842,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     gEl.querySelector('.gbox').innerHTML = `<div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div>
       <div class="gres memo" style="--tilt:${tilt}deg"><i class="tape" aria-hidden="true" style="background:${info.tape}"></i>
         <p class="ttl jua">✦ ${info.title} ✦</p>
-        ${x ? `${x.who ? `<h3 class="jua">${esc(x.who)}</h3>` : ''}<p class="txt">${esc(x.text)}</p>`
+        ${x ? `${secretName(x) ? `<h3 class="jua">${esc(secretName(x))}</h3>` : ''}<p class="txt">${esc(x.text)}</p>`
             : '<p class="txt">아직 캡슐에 넣은 TMI가 없어요.<br>곧 채워 둘게요!</p>'}
         <div class="row">${go ? `<button class="btn jua" type="button" data-gacha-go="${go}" style="border:0">캐릭터 보러 가기</button>` : ''}<button class="btn ${go ? 'line ' : ''}jua" type="button" data-gacha-again${go ? '' : ' style="border:0"'}>한 번 더</button><button class="small" type="button" data-gacha-close>닫기</button></div>
       </div>`;

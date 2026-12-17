@@ -189,11 +189,31 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 </script>
 
 <script src="site-data.js"></script>
+<script src="sheet-data.js"></script>
 <script src="assets-data.js"></script>
 <script src="ambience.js"></script>
 <script>
 {
   const SITE = window.SITE;
+  // 구글 시트(sheet-data.js)가 있으면 공개 캐릭터 목록은 시트를 따라요.
+  // 시트에 없는 탭(플랫폼)은 site-data.js 목록을 그대로 써요. 태그·포스타입·대표그림은 시트에 칸이 없으면 site-data.js 값을 이어 써요.
+  if (window.SHEET && window.SHEET.platforms && Object.keys(window.SHEET.platforms).length) {
+    const old = {};
+    SITE.characters.forEach(c => { if (c.id && !old[c.id]) old[c.id] = c; });
+    const list = [];
+    for (const p of SITE.platforms) {
+      const rows = window.SHEET.platforms[p.name];
+      if (!rows) { list.push(...SITE.characters.filter(c => c.platform === p.name)); continue; }
+      for (const r of rows) {
+        const o = (r.id && old[r.id]) || {};
+        list.push({ platform: p.name, name: r.name, id: r.id || undefined, date: r.date, intro: r.intro, link: r.link,
+          tags: r.tags || o.tags || [], postype: r.postype || o.postype, cover: r.cover || o.cover, image: o.image, extra: o.extra });
+      }
+    }
+    SITE.characters = list;
+  }
+  // 공개 목록에 같은 에셋id 가 있으면 미공개에서는 빼요 (공개되면 자동으로 옮겨진 것처럼)
+  { const pub = new Set(SITE.characters.map(c => c.id).filter(Boolean)); SITE.hidden = (SITE.hidden || []).filter(h => !h.id || !pub.has(h.id)); }
   // 이미지 목록(assets-data.js)을 캐릭터에 연결해요. site-data.js 의 id 로 찾아요.
   const ASSETS = window.ASSETS || {};
   // 에셋은 두 갈래: SFW (img/c/id/sfw/) · 이벤트 (img/c/id/event/). NSFW 는 사이트에 안 올리고 포스타입으로 연결해요.

@@ -6,7 +6,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/sheet-data.js"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "workroom-db", "database_id": "bc53ded3-15ae-47e2-a1d9-5042322e34e6" }

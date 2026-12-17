@@ -28,12 +28,12 @@ window.SITE = {
     'img/frame1.webp',   // 큰 액자
     'img/frame2.webp',   // 작은 액자 (위)
     'img/frame3.webp',   // 작은 액자 (아래)
-    // 4~7: 미공개 마네킹 위 벽 (큰 액자, 오른쪽 위 작은 것, 오른쪽 아래 가로, 큰 액자 밑 가로)
+    // 4~7: 미공개 마네킹 위 벽 (왼쪽부터 큰 액자, 위 작은 것, 아래 가로, 맨 끝 세로)
     'img/c/hiseu/sfw/001.webp',
     'img/c/ken/sfw/001.webp',
     'img/c/heoeunseong/sfw/001.webp',
     'img/c/kylos/sfw/001.webp',
-    // 8~9: 시계 왼쪽 (위 세로, 아래 가로)
+    // 8~9: 시계 오른쪽 (세로, 가로)
     'img/c/lef/sfw/001.webp',
     'img/c/derik/sfw/001.webp'
   ],

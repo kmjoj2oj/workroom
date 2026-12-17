@@ -127,6 +127,27 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 #lightbox{position:fixed;inset:0;z-index:7;background:rgba(17,13,22,.82);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
 #lightbox[hidden]{display:none}
 #lightbox img{max-width:min(92vw,900px);max-height:86vh;border-radius:14px;box-shadow:0 0 0 8px #fff7ec,0 20px 50px rgba(0,0,0,.5);cursor:default}
+#gacha{position:fixed;inset:0;z-index:60;background:rgba(30,18,12,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+#gacha[hidden]{display:none}
+#gacha .gbox{position:relative;width:min(360px,92vw);min-height:300px;display:flex;align-items:center;justify-content:center}
+#gacha .gcap{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;animation:gdrop .5s cubic-bezier(.3,1.6,.5,1)}
+#gacha .gcap i{position:absolute;left:0;width:120px;height:60px;border:4px solid #3f2c22}
+#gacha .gcap .top{top:0;border-radius:60px 60px 0 0;background:var(--gc,#f08aa0);border-bottom:0;animation:gpop .5s .75s ease-in forwards}
+#gacha .gcap .bot{top:60px;border-radius:0 0 60px 60px;background:#fff7ec;border-top:3px solid #3f2c22;animation:gfall .5s .75s ease-in forwards}
+#gacha .gcap{animation:gdrop .5s cubic-bezier(.3,1.6,.5,1),gshake .35s .45s ease-in-out 1}
+@keyframes gdrop{from{transform:translateY(-140px) scale(.6)}to{transform:none}}
+@keyframes gshake{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+@keyframes gpop{to{transform:translate(-40px,-120px) rotate(-40deg);opacity:0}}
+@keyframes gfall{to{transform:translate(40px,120px) rotate(30deg);opacity:0}}
+#gacha .gres{width:100%;background:#fff7ec;border:3px solid #e8d2b4;border-radius:26px;padding:22px 20px 20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);opacity:0;transform:scale(.85);animation:gshow .4s 1.05s ease-out forwards}
+@keyframes gshow{to{opacity:1;transform:none}}
+#gacha .gres .ttl{font-size:15px;color:#a0705a;margin:0 0 10px}
+#gacha .gres img,#gacha .gres .noimg{width:180px;aspect-ratio:4/5;object-fit:cover;border-radius:18px;border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.18);display:block;margin:0 auto 12px}
+#gacha .gres h3{margin:0;font-size:26px;color:#3f2c22}
+#gacha .gres .pf{display:inline-block;margin:6px 0 0;font-size:13px;background:#f1e2cc;border-radius:999px;padding:3px 10px;color:#5c4334}
+#gacha .gres .in{margin:10px 0 0;font-size:14px;color:#6a5446;line-height:1.5;white-space:pre-line}
+#gacha .gres .row{justify-content:center;margin-top:16px;gap:8px}
+@media (prefers-reduced-motion:reduce){#gacha .gcap{display:none}#gacha .gres{animation:none;opacity:1;transform:none}}
 .lbdl{position:absolute;top:14px;right:72px;height:48px;border-radius:999px;background:#fff7ec;color:#3f2c22;font-size:15px;display:inline-flex;align-items:center;gap:6px;padding:0 16px;text-decoration:none;font-family:inherit}
 .lbx{position:absolute;top:14px;right:14px;width:48px;height:48px;border-radius:50%;border:0;background:#fff7ec;color:#3f2c22;font-size:20px}
 #sheet{position:fixed;inset:0;z-index:4;overflow-y:auto;background:rgba(29,23,38,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:none}
@@ -182,6 +203,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 .trashcard .ph{background-image:repeating-linear-gradient(35deg,transparent 0 18px,rgba(120,90,60,.08) 18px 20px)}
 </style>
 <section id="sheet" aria-live="polite"></section>
+<div id="gacha" role="dialog" aria-modal="true" aria-label="뽑기 결과" hidden><div class="gbox"><div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div><div class="gres"></div></div></div>
 <div id="lightbox" role="dialog" aria-modal="true" aria-label="그림 크게 보기" hidden><a class="lbdl jua" href="#" download>⬇ 저장</a><button type="button" class="lbx" aria-label="닫기">✕</button><img alt="액자 그림"></div>
 
 <script type="importmap">
@@ -764,6 +786,36 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   }
   // 이전 그림이 잠깐 보이지 않게, 열 때마다 새 그림 칸을 만들어요.
   // 작은 그림(thumb)이 있으면 먼저 그걸 보여 주고, 큰 그림이 다 오면 바꿔요.
+  // ----- 뽑기 기계: 공개 캐릭터 하나를 랜덤으로 뽑아요 (같은 캐릭터가 여러 플랫폼에 있어도 한 번만 넣어요) -----
+  const gEl = document.getElementById('gacha');
+  const capCols = ['#f08aa0', '#8fc7e8', '#f5c96a', '#9ed6a0', '#c4a3e6', '#f4a46c'];
+  let gLast = '';
+  window.WR.gacha = () => {
+    const seen = new Set(), pool = [];
+    works.forEach((list, fi) => list.forEach((w, wi) => { const key = w.id || w.name; if (seen.has(key)) return; seen.add(key); pool.push({ w, fi, wi }); }));
+    if (!pool.length) return;
+    let pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pool.length > 1 && (pick.w.id || pick.w.name) === gLast) pick = pool[(pool.indexOf(pick) + 1) % pool.length];
+    gLast = pick.w.id || pick.w.name;
+    const { w, fi, wi } = pick, p = platforms[fi], img = safeUrl(w.image);
+    gEl.style.setProperty('--gc', capCols[Math.floor(Math.random() * capCols.length)]);
+    gEl.querySelector('.gbox').innerHTML = `<div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div>
+      <div class="gres"><p class="ttl jua">✦ 오늘의 뽑기 결과 ✦</p>
+      ${img ? `<img src="${esc(img)}" alt="">` : `<div class="noimg" style="background:${tints[wi % tints.length]}"></div>`}
+      <h3 class="jua">${esc(w.name)}</h3><span class="pf jua">${esc(p.name)}${w.date ? ' · ' + esc(w.date) : ''}</span>
+      ${w.intro ? `<p class="in">${esc(w.intro)}</p>` : ''}
+      <div class="row"><button class="btn jua" type="button" data-gacha-go="work-${fi + 1}-${wi + 1}" style="border:0">보러 가기</button><button class="btn line jua" type="button" data-gacha-again>한 번 더</button><button class="small" type="button" data-gacha-close>닫기</button></div></div>`;
+    gEl.hidden = false; window.WR.paused = true;
+    setTimeout(() => { const b = gEl.querySelector('[data-gacha-go]'); if (b) b.focus(); }, 1100);
+  };
+  const gClose = () => { gEl.hidden = true; window.WR.paused = false; };
+  gEl.addEventListener('click', e => {
+    const go = e.target.closest('[data-gacha-go]');
+    if (go) { gClose(); location.hash = go.dataset.gachaGo; return; }
+    if (e.target.closest('[data-gacha-again]')) { gEl.hidden = true; window.WR.paused = false; setTimeout(() => (window.WR.spinGacha ? window.WR.spinGacha() : window.WR.gacha()), 60); return; }
+    if (e.target.closest('[data-gacha-close]') || e.target === gEl) gClose();
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !gEl.hidden) gClose(); });
   window.WR.openImage = (src, thumb) => {
     if (!safeUrl(src)) return;
     const t = ++lbTicket, old = lb.querySelector('img'), img = document.createElement('img');
@@ -1555,7 +1607,59 @@ stickerRim(mailbox, 0.03, 0.055);
 
 stickerRim(monitors[0], 0.05, 0.085); stickerRim(monitors[1], 0.055, 0.12);
 book2.scale.setScalar(1.3);
-const pickables = [cat.root, bun.root, bin, mailbox, ...monitors, ...clickPics];
+// 뽑기 기계 (서랍장 앞 바닥). 누르면 손잡이가 돌고 캡슐이 나와요
+const gacha = new THREE.Group(); gacha.position.set(5.75, 0, -2.25); gacha.rotation.y = -0.25; gacha.scale.setScalar(0.85); scene.add(gacha);
+const gRed = mat(0xe0566b, { roughness: 0.45 }), gCream = mat(0xfff3e2, { roughness: 0.5 }), gGold = mat(0xe8c36a, { metalness: 0.6, roughness: 0.3 });
+const gBase = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.66, 0.56, 5, 0.08), gRed); gBase.position.y = 0.33; gBase.castShadow = true; gacha.add(gBase);
+const gBand = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.1, 0.58, 3, 0.04), gCream); gBand.position.y = 0.6; gacha.add(gBand);
+const gNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.08, 28), gCream); gNeck.position.y = 0.69; gacha.add(gNeck);
+const gTop = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.08, 24), gRed); gTop.position.y = 1.24; gacha.add(gTop);
+const gBall = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), gGold); gBall.position.y = 1.32; gacha.add(gBall);
+// 앞쪽: 손잡이, 동전 넣는 곳, 캡슐 나오는 구멍
+const gHandle = new THREE.Group(); gHandle.position.set(0, 0.42, 0.285); gacha.add(gHandle);
+const gDial = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 24), gCream); gDial.rotation.x = Math.PI / 2; gHandle.add(gDial);
+const gBar = box(0.2, 0.045, 0.05, 0xfff3e2, 0, 0, 0.035, gHandle);
+const gKnob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), gGold); gKnob.position.set(0.1, 0, 0.05); gHandle.add(gKnob);
+box(0.1, 0.03, 0.02, 0x3a2418, 0.2, 0.47, 0.285, gacha);
+const gHole = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.14, 0.06, 3, 0.03), mat(0x3a2418)); gHole.position.set(0, 0.16, 0.27); gacha.add(gHole);
+const gTray = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.04, 0.12, 3, 0.02), gCream); gTray.position.set(0, 0.08, 0.32); gacha.add(gTray);
+const gLabelCv = document.createElement('canvas'); gLabelCv.width = 256; gLabelCv.height = 96;
+{ const g = gLabelCv.getContext('2d'); g.fillStyle = '#fff3e2'; g.beginPath(); g.roundRect(4, 4, 248, 88, 40); g.fill(); g.fillStyle = '#e0566b'; g.font = 'bold 58px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('뽑기!', 128, 52); }
+const gLabelTex = new THREE.CanvasTexture(gLabelCv); gLabelTex.colorSpace = THREE.SRGBColorSpace;
+const gLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.13), new THREE.MeshBasicMaterial({ map: gLabelTex, transparent: true })); gLabel.position.set(0, 0.56, 0.293); gacha.add(gLabel);
+if (document.fonts && document.fonts.load) document.fonts.load('bold 58px Jua', '뽑기!').then(() => { const g = gLabelCv.getContext('2d'); g.clearRect(0, 0, 256, 96); g.fillStyle = '#fff3e2'; g.beginPath(); g.roundRect(4, 4, 248, 88, 40); g.fill(); g.fillStyle = '#e0566b'; g.font = 'bold 58px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('뽑기!', 128, 52); gLabelTex.needsUpdate = true; }).catch(() => {});
+stickerRim(gacha, 0.03, 0.055);
+// 유리 구 + 안에 든 캡슐들 (테두리 없이)
+const gGlass = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 24), new THREE.MeshStandardMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false }));
+gGlass.position.y = 0.97; gGlass.renderOrder = 2; gacha.add(gGlass);
+const gCaps = [];
+const capColors = [0xf08aa0, 0x8fc7e8, 0xf5c96a, 0x9ed6a0, 0xc4a3e6, 0xf4a46c];
+function makeCapsule(c) {
+  const cg = new THREE.Group();
+  const t = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(c, { roughness: 0.35 }));
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xfffaf2, { roughness: 0.35 }));
+  cg.add(t, b); return cg;
+}
+for (let i = 0; i < 14; i++) {
+  const cg = makeCapsule(capColors[i % capColors.length]);
+  const a = i * 2.39996, r = 0.08 + (i % 3) * 0.06, y = 0.78 + Math.floor(i / 5) * 0.11 + (i % 2) * 0.03;
+  cg.position.set(Math.cos(a) * r, y, Math.sin(a) * r); cg.rotation.set(i, i * 2, 0); gacha.add(cg);
+  gCaps.push({ g: cg, base: cg.position.clone(), ph: i });
+}
+const gOut = makeCapsule(0xf08aa0); gOut.visible = false; gacha.add(gOut);
+gacha.userData = { kind: 'gacha' };
+// 시간 기준으로 움직여서 느린 기기에서도 1.2초면 결과가 떠요 (움직임 줄이기 설정이어도 작동)
+let gachaStart = 0, gachaOpened = true;
+window.WR.spinGacha = () => { if (!gachaOpened) return; gachaStart = performance.now(); gachaOpened = false; gOut.visible = false; gOut.children[0].material.color.setHex(capColors[Math.floor(Math.random() * capColors.length)]); };
+function gachaStep() {
+  if (gachaOpened) return;
+  const pr = Math.min(1, (performance.now() - gachaStart) / 1200), tt = performance.now() / 1000;
+  gHandle.rotation.z = -Math.min(1, pr / 0.55) * Math.PI * 2;
+  gCaps.forEach(c => { c.g.position.y = c.base.y + (pr < 0.6 ? Math.abs(Math.sin(tt * 18 + c.ph)) * 0.04 : 0); });
+  if (pr > 0.55) { gOut.visible = true; const q = Math.min(1, (pr - 0.55) / 0.35); gOut.position.set(0, 0.16 - q * 0.04, 0.27 + q * 0.12); gOut.rotation.x = q * 4; }
+  if (pr >= 1) { gachaOpened = true; window.WR.gacha(); }
+}
+const pickables = [cat.root, bun.root, bin, mailbox, gacha, ...monitors, ...clickPics];
 // small name tags above everything you can click
 const tagCanvases = [];
 function nameTag(text, parent, x, y, z, h = 0.28) {
@@ -1587,6 +1691,7 @@ nameTag('크랙', monitors[0], 0, 1.3, 0);
 nameTag('로판·케덕·루모·유니챗', monitors[1], 0, 1.3, 0);
 nameTag('미공개 캐릭터', bin, 0, 1.85, 0);
 nameTag('질문함', mailbox, 0, 1.9, 0);
+nameTag('뽑기', gacha, 0, 1.62, 0);
 outline.selectedObjects = pickables;
 let down = null;
 function pick(e) {
@@ -1614,6 +1719,7 @@ canvas.addEventListener('pointerup', e => {
   const k = o.userData.kind;
   if (k === 'hidden') { binHop = 0.6; setTimeout(() => { location.hash = 'hidden'; }, 450); }
   if (k === 'frame') { WR.openImage(o.userData.src); }
+  if (k === 'gacha') { window.WR.spinGacha(); }
   if (k === 'note') { flag.rotation.z = -1.2; setTimeout(() => WR.openAsk(), 350); }
   if (k === 'pc') { o.scale.setScalar(1.06); setTimeout(() => o.scale.setScalar(1), 180); setTimeout(() => WR.openPC(o.userData.id), 250); }
   if (k === 'cat') { cat.stop = 2.6; document.getElementById('b-cat').textContent = cat.state === 'snack' ? '귤 까먹는 중~ 하나 줄까?' : cat.state === 'work' ? '지금 작업 중이야' : '잠깐 귤 먹으러 가는 중!'; showBubble('b-cat'); }
@@ -1634,6 +1740,7 @@ function faceTo(obj, dx, dz, dt) {
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (document.hidden || WR.paused) { requestAnimationFrame(tick); return; }
+  gachaStep();
   time += dt;
   camOff.lerp(camWant, Math.min(1, dt * 2)); placeCam();
   if (!reduce) {

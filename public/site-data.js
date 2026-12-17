@@ -18,7 +18,7 @@ window.SITE = {
     wallImage: '',                   // 직접 고른 벽지 그림을 쓰고 싶으면 public/img/ 폴더에 올리고 'img/파일이름.jpg' 처럼 적어요 (비우면 위 무늬 사용)
     wallAccent: '#c9704f',           // 벽지 점·꽃 색
     wainscotColor: '#40353a',        // 벽 아래쪽 판넬 색 (wainscot: false 로 판넬을 끌 수 있어요)
-    floor: '#c38a58',                // 마룻바닥 색
+    floor: '#8f5f3e',                // 마룻바닥 색
     curtain: '#6b7a3a',              // 커튼 색
     windowFrame: '#5c3b26',          // 창틀 색
     beam: '#8a5a3b',                 // 벽 아래 걸레받이·나무 기둥 색

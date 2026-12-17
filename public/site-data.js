@@ -35,8 +35,8 @@ window.SITE = {
     'img/c/heoeunseong/sfw/001.webp',
     'img/c/kylos/sfw/001.webp',
     // 8~9: 시계 오른쪽 (세로, 가로)
-    'img/c/lef/sfw/001.webp',
-    'img/c/derik/sfw/001.webp'
+    'img/c/derik/sfw/001.webp',
+    'img/c/lef/sfw/001.webp'
   ],
   // 오른쪽 가구 위 액자 그림: [벽 선반 위 세운 액자, 서랍장 위 액자]
   shelfFrames: [

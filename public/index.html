@@ -530,6 +530,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       ${picker('new', [])}
       <div class="vis" role="radiogroup" aria-label="공개 설정"><label><input type="radio" name="vis" value="pub" checked> 공개</label><label><input type="radio" name="vis" value="priv"> 비공개</label></div>
       <label id="pwWrap">비밀번호 (4자 이상 · 나중에 글을 수정·삭제하거나 비밀글을 열 때 필요해요)<input name="pw" type="password" minlength="4" required autocomplete="new-password"></label>
+      <label>답변 알림 메일 <span class="muted" style="font-size:13px">(선택)</span><input name="email" type="email" maxlength="254" autocomplete="email" placeholder="답변이 달리면 메일로 알려드려요"><span class="muted" style="font-size:13px;line-height:1.5">알림을 받고 싶을 때만 적어 주세요. 메일 주소는 다른 사람에게 보이지 않고, 작업실 주인도 볼 수 없어요. 알림을 한 번 보내면 바로 지워져요.</span></label>
       ${ask.msg ? `<p class="err">${esc(ask.msg)}</p>` : ''}
       <div class="row"><button class="btn jua" type="submit" style="border:0">올리기</button><button class="small" type="button" data-cancel>취소</button></div>
     </form>` : '';
@@ -607,7 +608,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     if (e.target.dataset.editform) return saveEdit(e.target);
     if ((f.pw || '').length < 4) { ask.msg = '비밀번호를 4자 이상 적어 주세요.'; renderAsk(); return; }
     try {
-      const r = await api('asks', { method: 'POST', body: JSON.stringify({ nick: f.nick, title: f.title, body: f.body, private: priv, password: f.pw, images: outImgs('new') }) });
+      const r = await api('asks', { method: 'POST', body: JSON.stringify({ nick: f.nick, title: f.title, body: f.body, private: priv, password: f.pw, email: f.email || '', images: outImgs('new') }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok && !j.id) throw new Error(j.error || '');
       if (!r.ok) ask.actErr[j.id] = j.error;
@@ -686,7 +687,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     if (rp) {
       const id = rp.dataset.reply, text = document.getElementById('rp-' + id).value;
       const r = await api('asks/reply', { method: 'POST', body: JSON.stringify({ id, reply: text, images: outImgs('r-' + id), removeImages: [...(ask.gone['r-' + id] || [])] }) });
-      if (r.ok) { delete ask.actErr['r-' + id]; clearImgs('r-' + id); ask.replyEdit = null; if (ask.unlocked[id]) { ask.unlocked[id].reply = text.trim() || null; delete ask.unlocked[id].replyImgs; } loadAsks(); }
+      if (r.ok) { const rj = await r.clone().json().catch(() => ({})); delete ask.actErr['r-' + id]; if (rj.mailed === 'sending') ask.actErr['r-' + id] = '✉ 글쓴이에게 답변 알림 메일을 보냈어요.'; else if (rj.mailed === 'no-mail-setup') ask.actErr['r-' + id] = '글쓴이가 알림 메일을 남겼는데, 메일 보내기 설정(BREVO_API_KEY · MAIL_FROM)이 아직 없어요.'; clearImgs('r-' + id); ask.replyEdit = null; if (ask.unlocked[id]) { ask.unlocked[id].reply = text.trim() || null; delete ask.unlocked[id].replyImgs; } loadAsks(); }
       else { ask.actErr['r-' + id] = (await r.json().catch(() => ({}))).error || '저장하지 못했어요.'; renderAsk(); }
       return;
     }

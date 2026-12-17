@@ -33,6 +33,9 @@ async function ensureTable(env) {
   for (const c of ['reply TEXT', 'reply_at INTEGER', 'edited_at INTEGER', 'notify_email TEXT', 'mailed_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE asks ADD COLUMN ' + c).run(); } catch (e) { /* already there */ }
   }
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS gacha_log (who TEXT, at INTEGER)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS gacha_log_who ON gacha_log (who, at)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS gacha_wins (code TEXT PRIMARY KEY, prize TEXT, at INTEGER, used INTEGER DEFAULT 0)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS ask_images (id TEXT PRIMARY KEY, ask_id TEXT, kind TEXT, mime TEXT, data TEXT, w INTEGER, h INTEGER, created_at INTEGER)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS ask_images_ask ON ask_images (ask_id)').run();
   ready = true;
@@ -263,6 +266,49 @@ function rowsToChars(rows) {
     hide: /^(o|y|yes|true|숨김|✓|✔|1)$/i.test(get(r, 'hide')),
   })).filter(c => c.name && !c.hide);
 }
+// ----- 뽑기: 확률은 public/gacha.json, 결과는 서버에서 정해요 (화면에서 조작 불가) -----
+const GACHA_DEFAULT = [{ name: '꽝', percent: 80 }, { name: '에셋 1장 교환권', percent: 20, win: true }];
+const GACHA_GAP = 3000, GACHA_HOUR = 60; // 3초에 한 번, 한 시간에 60번까지
+async function gachaPrizes(request, env) {
+  try {
+    const j = await (await env.ASSETS.fetch(new Request(new URL('/gacha.json', request.url)))).json();
+    const list = (j.prizes || []).filter(p => p && p.name && Number(p.percent) > 0);
+    if (list.length) return list.map(p => ({ name: String(p.name).slice(0, 40), percent: Number(p.percent), win: !!p.win }));
+  } catch (e) {}
+  return GACHA_DEFAULT;
+}
+const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+async function drawGacha(request, env) {
+  const now = Date.now(), day = Math.floor(now / 86400000);
+  // IP는 저장하지 않고, 하루마다 바뀌는 해시만 남겨요
+  const who = b64(await crypto.subtle.digest('SHA-256', enc.encode('wr-gacha|' + day + '|' + (request.headers.get('cf-connecting-ip') || '-')))).slice(0, 24);
+  const st = await env.DB.prepare('SELECT MAX(at) AS m, COUNT(*) AS n FROM gacha_log WHERE who = ? AND at > ?').bind(who, now - 3600000).first();
+  if (st && st.m && now - st.m < GACHA_GAP) return json({ error: '너무 빨라요! 잠깐만 기다렸다가 다시 돌려 주세요.', wait: GACHA_GAP - (now - st.m) }, 429);
+  if (st && st.n >= GACHA_HOUR) return json({ error: '오늘 너무 많이 돌렸어요. 조금 쉬었다가 다시 와 주세요!' }, 429);
+  await env.DB.prepare('INSERT INTO gacha_log (who, at) VALUES (?, ?)').bind(who, now).run();
+  if (rand() < 0.02) await env.DB.prepare('DELETE FROM gacha_log WHERE at < ?').bind(now - 86400000).run();
+  const prizes = await gachaPrizes(request, env), total = prizes.reduce((a, p) => a + p.percent, 0);
+  let r = rand() * total, pick = prizes[prizes.length - 1];
+  for (const p of prizes) { if ((r -= p.percent) < 0) { pick = p; break; } }
+  let code = null;
+  if (pick.win) {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', c = crypto.getRandomValues(new Uint8Array(8));
+    code = Array.from(c, (x, i) => (i === 4 ? '-' : '') + A[x % 32]).join('');
+    await env.DB.prepare('INSERT INTO gacha_wins (code, prize, at, used) VALUES (?, ?, ?, 0)').bind(code, pick.name, now).run();
+  }
+  return json({ prize: pick.name, win: pick.win, code, at: now, odds: prizes.map(p => ({ name: p.name, percent: Math.round(p.percent / total * 1000) / 10 })) });
+}
+async function checkGacha(request, env) {
+  if (adminState(request, env) !== 'ok') return json({ error: '관리자만 확인할 수 있어요.' }, 403);
+  const b = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+  const code = String(b.code || new URL(request.url).searchParams.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const norm = code.length === 8 ? code.slice(0, 4) + '-' + code.slice(4) : code;
+  const row = await env.DB.prepare('SELECT code, prize, at, used FROM gacha_wins WHERE code = ?').bind(norm).first();
+  if (!row) return json({ ok: false });
+  if (b.use) await env.DB.prepare('UPDATE gacha_wins SET used = ? WHERE code = ?').bind(Date.now(), norm).run();
+  return json({ ok: true, code: row.code, prize: row.prize, at: row.at, used: b.use ? Date.now() : row.used });
+}
+
 async function sheetData(request, env, ctx) {
   const out = body => new Response(body, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
   try {
@@ -307,6 +353,8 @@ export default {
         if (url.pathname === '/api/asks/reply' && request.method === 'POST') return replyAsk(request, env, ctx);
         if (url.pathname === '/api/asks/open' && request.method === 'POST') return openAsk(request, env);
         if (url.pathname === '/api/asks/img' && request.method === 'GET') return serveImg(request, env);
+        if (url.pathname === '/api/gacha' && request.method === 'POST') return drawGacha(request, env);
+        if (url.pathname === '/api/gacha/check' && request.method === 'POST') return checkGacha(request, env);
         return json({ error: 'not found' }, 404);
       } catch (e) {
         return json({ error: '서버에서 문제가 생겼어요.' }, 500);

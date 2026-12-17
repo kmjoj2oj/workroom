@@ -6,7 +6,7 @@
 <title>3D 작업실</title>
 <meta name="claude:search" content="큰 창문과 책상, 코타츠, 책장이 있는 아늑한 밤의 3D 작업실을 배경으로 한 캐릭터 제작자의 개인 홈페이지 시안. 오리 마스코트가 컴퓨터로 작업하고 작은 강아지 구름이 떠다닌다. 왼쪽 위 메뉴에서 플랫폼별 공개 캐릭터, 액자로 꾸민 미공개 캐릭터 전시, 공개·비밀글을 쓸 수 있는 ASK 게시판을 연다. 포트폴리오, 질문함, 아이소메트릭 방 느낌.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--night:#1d1726;--cream:#fff7ec;--ink:#3f2c22;--soft:#6b5444;--line:#ead7bf;--wood:#8a5a3b;--accent:#a4532f}
 *{box-sizing:border-box;min-width:0}
@@ -149,12 +149,16 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 #gacha .gres .pf{display:inline-block;margin:6px 0 0;font-size:13px;background:#f1e2cc;border-radius:999px;padding:3px 10px;color:#5c4334}
 #gacha .gres .in{margin:10px 0 0;font-size:14px;color:#6a5446;line-height:1.5;white-space:pre-line}
 #gacha .gres .row{justify-content:center;margin-top:16px;gap:8px}
-#gacha .gres .big{font-size:56px;line-height:1.1;margin:4px 0 6px}
-#gacha .gres.win{border-color:#f5c96a;box-shadow:0 0 0 4px rgba(245,201,106,.35),0 20px 50px rgba(0,0,0,.35)}
-#gacha .gres .code{margin:14px auto 2px;font-size:30px;letter-spacing:3px;color:#3f2c22;background:#fff;border:3px dashed #e0b860;border-radius:14px;padding:8px 14px;display:inline-block;user-select:all}
-#gacha .gres .when{margin:4px 0 0;font-size:13px;color:#8a7262}
-#gacha .gres .note{margin:12px 0 0;font-size:12px;color:#9a8474;line-height:1.5}
-#gacha .gres .odds{margin:10px 0 0;font-size:11px;color:#b09a88}
+#gacha .gres.memo{position:relative;background:#fffaf0 repeating-linear-gradient(#fffaf0 0 31px,#e9dcc6 31px 32px);background-position:0 14px;border:0;border-radius:6px 6px 14px 14px;padding:30px 24px 20px 40px;text-align:left;transform-origin:50% 0;--tilt:-1deg}
+#gacha .gres.memo::before{content:"";position:absolute;left:28px;top:0;bottom:0;width:2px;background:#f0b3a8}
+#gacha .gres.memo .tape{position:absolute;left:50%;top:-12px;width:90px;height:26px;margin-left:-45px;background:rgba(245,201,106,.75);transform:rotate(-3deg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#gacha .gres.memo .ttl{text-align:center;margin-bottom:4px}
+#gacha .gres.memo h3{font-size:22px;margin:0 0 2px}
+#gacha .gres.memo .txt{font-family:'Gaegu',var(--hand,cursive);font-size:21px;line-height:32px;color:#3f2c22;margin:0;white-space:pre-line;word-break:keep-all;max-height:50vh;overflow:auto}
+#gacha .gres.memo .row{margin-top:18px}
+@keyframes gshowmemo{from{opacity:0;transform:translateY(30px) rotate(0) scale(.85)}to{opacity:1;transform:translateY(0) rotate(var(--tilt)) scale(1)}}
+#gacha .gres.memo{animation:gshowmemo .45s 1.05s ease-out forwards}
+@media (prefers-reduced-motion:reduce){#gacha .gres.memo{animation:none;opacity:1;transform:rotate(var(--tilt))}}
 @media (prefers-reduced-motion:reduce){#gacha .gcap{display:none}#gacha .gres{animation:none;opacity:1;transform:none}}
 .lbdl{position:absolute;top:14px;right:72px;height:48px;border-radius:999px;background:#fff7ec;color:#3f2c22;font-size:15px;display:inline-flex;align-items:center;gap:6px;padding:0 16px;text-decoration:none;font-family:inherit}
 .lbx{position:absolute;top:14px;right:14px;width:48px;height:48px;border-radius:50%;border:0;background:#fff7ec;color:#3f2c22;font-size:20px}
@@ -211,7 +215,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 .trashcard .ph{background-image:repeating-linear-gradient(35deg,transparent 0 18px,rgba(120,90,60,.08) 18px 20px)}
 </style>
 <section id="sheet" aria-live="polite"></section>
-<div id="gacha" role="dialog" aria-modal="true" aria-label="뽑기 결과" hidden><div class="gbox"><div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div><div class="gres"></div></div></div>
+<div id="gacha" role="dialog" aria-modal="true" aria-label="비설 뽑기" hidden><div class="gbox"><div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div><div class="gres"></div></div></div>
 <div id="lightbox" role="dialog" aria-modal="true" aria-label="그림 크게 보기" hidden><a class="lbdl jua" href="#" download>⬇ 저장</a><button type="button" class="lbpath" hidden></button><button type="button" class="lbx" aria-label="닫기">✕</button><img alt="액자 그림"></div>
 
 <script type="importmap">
@@ -567,7 +571,6 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     const adminBox = ask.showAdmin ? `<div class="admin">
       <b class="jua" style="font-size:18px">관리자</b>
       ${ask.isAdmin ? '<p class="muted" style="margin:0">관리자로 보는 중이에요. 모든 비밀글이 열려 있고, 글마다 답글을 달 수 있어요.</p><div class="row"><button class="small" type="button" data-logout>관리자 나가기</button></div>'
-        + `<b class="jua" style="font-size:16px;margin-top:6px">뽑기 당첨 코드 확인</b><div class="pwrow"><input id="gcode" placeholder="예: AB12-CD34" aria-label="당첨 코드" autocomplete="off" value="${esc(ask.gcode || '')}"><button class="small" type="button" data-gcheck>확인</button></div>${ask.gres || ''}`
         : '<div class="pwrow"><input type="password" id="adminPw" placeholder="관리자 비밀번호" aria-label="관리자 비밀번호"><button class="small" type="button" data-login>들어가기</button></div>'}
       ${ask.adminMsg ? `<p class="err">${esc(ask.adminMsg)}</p>` : ''}
     </div>` : '';
@@ -727,21 +730,6 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       try { sessionStorage.setItem('wr-admin', ask.admin); } catch (err) {}
       loadAsks(); return;
     }
-    const gck = e.target.closest('[data-gcheck], [data-guse]');
-    if (gck) {
-      ask.gcode = (document.getElementById('gcode') || {}).value || ask.gcode || '';
-      (async () => {
-        try {
-          const r = await api('gacha/check', { method: 'POST', body: JSON.stringify({ code: ask.gcode, use: !!gck.dataset.guse }) }), j = await r.json();
-          const when = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-          ask.gres = !r.ok ? `<p class="err">${esc(j.error || '확인하지 못했어요.')}</p>`
-            : !j.ok ? '<p class="err">❌ 없는 코드예요. 가짜이거나 잘못 적었을 수 있어요.</p>'
-            : `<p style="margin:0">✅ 진짜 코드예요 · <b>${esc(j.prize)}</b> · ${when(j.at)}에 뽑음</p>` + (j.used ? `<p class="muted" style="margin:0">⚠️ ${when(j.used)}에 이미 사용 처리된 코드예요.</p>` : `<div class="row"><button class="small" type="button" data-guse="1">사용 완료로 표시</button></div>`);
-        } catch (err) { ask.gres = '<p class="err">확인하지 못했어요.</p>'; }
-        renderAsk();
-      })();
-      return;
-    }
     if (e.target.closest('[data-logout]')) { ask.admin = ''; ask.isAdmin = false; try { sessionStorage.removeItem('wr-admin'); } catch (err) {} loadAsks(); return; }
     if (e.target === sheet) location.hash = '';
   });
@@ -810,45 +798,50 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   }
   // 이전 그림이 잠깐 보이지 않게, 열 때마다 새 그림 칸을 만들어요.
   // 작은 그림(thumb)이 있으면 먼저 그걸 보여 주고, 큰 그림이 다 오면 바꿔요.
-  // ----- 뽑기 기계: 결과는 서버(/api/gacha)가 정해요. 확률은 public/gacha.json 에서 바꿔요 -----
+  // ----- 비설 뽑기: 구글 시트 '비설' 탭에 쓴 글이 캡슐 속 쪽지로 나와요 -----
   const gEl = document.getElementById('gacha');
-  const capCols = ['#f08aa0', '#8fc7e8', '#9ed6a0', '#c4a3e6', '#f4a46c'];
-  const gNote = res => `<p class="note">뽑기는 하루에 ${res.perDay > 1 ? res.perDay + '번' : '한 번'}만 할 수 있어요. (밤 12시에 초기화)</p>`;
-  const gBtns = (win, again) => `<div class="row">${win ? '<button class="btn jua" type="button" data-gacha-ask style="border:0">ASK 쓰러 가기</button>' : ''}${again ? `<button class="btn ${win ? 'line ' : ''}jua" type="button" data-gacha-again${win ? '' : ' style="border:0"'}>한 번 더</button>` : ''}<button class="${win || again ? 'small' : 'btn jua'}" type="button" data-gacha-close${win || again ? '' : ' style="border:0"'}>닫기</button></div>`;
-  // 서버에 결과를 먼저 물어봐요 (기계가 도는 동안 기다릴 필요 없게)
-  window.WR.drawGacha = async () => {
-    try {
-      const r = await fetch('/api/gacha', { method: 'POST' }), j = await r.json().catch(() => ({}));
-      if (!r.ok) return { error: j.error || '지금은 뽑기를 할 수 없어요.' };
-      return j;
-    } catch (e) { return { error: '뽑기 서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.' }; }
-  };
-  window.WR.gacha = (res) => {
-    res = res || { error: '뽑기 결과를 받지 못했어요.' };
-    let inner;
-    const again = res.left > 0, head = res.already ? '<p class="ttl jua">✦ 오늘은 이미 뽑았어요 ✦</p><p class="in" style="margin:0 0 6px">내일 다시 와 주세요! 오늘 결과는 이거예요.</p>' : '<p class="ttl jua">✦ 뽑기 결과 ✦</p>';
-    if (res.error) {
-      gEl.style.setProperty('--gc', '#cdbba6');
-      inner = `<p class="ttl jua">✦ 잠깐만요 ✦</p><div class="big">⏳</div><p class="in">${esc(res.error)}</p>${gBtns(false, false)}`;
-    } else if (res.win) {
-      const t = new Date(res.at).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      gEl.style.setProperty('--gc', '#f5c96a');
-      inner = `${head}<div class="big">🎉</div><h3 class="jua">당첨!</h3><span class="pf jua">${esc(res.prize)}</span>
-        <div class="code jua">${esc(res.code)}</div><p class="when">${esc(t)}</p>
-        <p class="in"><b>당첨되신 분은 이 화면을 캡처해서<br>ASK에 당첨 인증샷(이미지)으로 첨부해 보내 주세요!</b><br>코드가 잘 보이게 찍어 주세요.</p>${gNote(res)}${gBtns(true, again)}`;
-    } else {
-      gEl.style.setProperty('--gc', capCols[Math.floor(Math.random() * capCols.length)]);
-      inner = `${head}<div class="big">🥲</div><h3 class="jua">${esc(res.prize)}!</h3><p class="in">아쉽지만 다음 기회에…</p>${gNote(res)}${gBtns(false, again)}`;
+  const capCols = ['#f08aa0', '#8fc7e8', '#f5c96a', '#9ed6a0', '#c4a3e6', '#f4a46c'];
+  const secretList = () => ((window.SHEET && window.SHEET.secrets) || SITE.secrets || []).filter(x => x && x.text);
+  // 같은 쪽지가 연달아 나오지 않게, 한 바퀴 다 볼 때까지 섞인 순서대로 꺼내요
+  let gBag = [], gLast = '';
+  function nextSecret() {
+    const all = secretList();
+    if (!all.length) return null;
+    if (!gBag.length) {
+      gBag = all.map((_, i) => i);
+      for (let i = gBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [gBag[i], gBag[j]] = [gBag[j], gBag[i]]; }
+      if (gBag.length > 1 && all[gBag[gBag.length - 1]].text === gLast) gBag.unshift(gBag.pop());
     }
-    const odds = res.odds ? `<p class="odds">${res.odds.map(o => esc(o.name) + ' ' + o.percent + '%').join(' · ')}</p>` : '';
-    gEl.querySelector('.gbox').innerHTML = `<div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div><div class="gres${res.win ? ' win' : ''}">${inner}${odds}</div>`;
+    const x = all[gBag.pop()] || all[0]; gLast = x.text; return x;
+  }
+  function findWork(x) {
+    const key = (x.id || '').toLowerCase(), nm = (x.who || '').replace(/\s/g, '');
+    for (let fi = 0; fi < works.length; fi++) for (let wi = 0; wi < works[fi].length; wi++) {
+      const w = works[fi][wi];
+      if ((key && w.id === key) || (!key && nm && (w.name || '').replace(/\s/g, '') === nm)) return `work-${fi + 1}-${wi + 1}`;
+    }
+    return '';
+  }
+  window.WR.gacha = () => {
+    const x = nextSecret();
+    gEl.style.setProperty('--gc', capCols[Math.floor(Math.random() * capCols.length)]);
+    const go = x ? findWork(x) : '';
+    const tilt = (Math.random() * 3 - 1.5).toFixed(1);
+    gEl.querySelector('.gbox').innerHTML = `<div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div>
+      <div class="gres memo" style="--tilt:${tilt}deg"><i class="tape" aria-hidden="true"></i>
+        <p class="ttl jua">✦ 캐릭터 제작 비설 ✦</p>
+        ${x ? `${x.who ? `<h3 class="jua">${esc(x.who)}</h3>` : ''}<p class="txt">${esc(x.text)}</p>`
+            : '<p class="txt">아직 캡슐에 넣은 비설이 없어요.<br>곧 채워 둘게요!</p>'}
+        <div class="row">${go ? `<button class="btn jua" type="button" data-gacha-go="${go}" style="border:0">캐릭터 보러 가기</button>` : ''}<button class="btn ${go ? 'line ' : ''}jua" type="button" data-gacha-again${go ? '' : ' style="border:0"'}>한 번 더</button><button class="small" type="button" data-gacha-close>닫기</button></div>
+      </div>`;
     gEl.hidden = false; window.WR.paused = true;
-    setTimeout(() => { const b = gEl.querySelector('[data-gacha-ask], [data-gacha-again], [data-gacha-close]'); if (b) b.focus(); }, 1100);
+    setTimeout(() => { const b = gEl.querySelector('[data-gacha-again]'); if (b) b.focus(); }, 1100);
   };
   const gClose = () => { gEl.hidden = true; window.WR.paused = false; };
   gEl.addEventListener('click', e => {
-    if (e.target.closest('[data-gacha-ask]')) { gClose(); location.hash = 'ask'; return; }
-    if (e.target.closest('[data-gacha-again]')) { gEl.hidden = true; window.WR.paused = false; setTimeout(() => (window.WR.spinGacha ? window.WR.spinGacha() : window.WR.drawGacha().then(window.WR.gacha)), 60); return; }
+    const go = e.target.closest('[data-gacha-go]');
+    if (go) { gClose(); location.hash = go.dataset.gachaGo; return; }
+    if (e.target.closest('[data-gacha-again]')) { gEl.hidden = true; window.WR.paused = false; setTimeout(() => (window.WR.spinGacha ? window.WR.spinGacha() : window.WR.gacha()), 60); return; }
     if (e.target.closest('[data-gacha-close]') || e.target === gEl) gClose();
   });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !gEl.hidden) gClose(); });
@@ -1709,27 +1702,18 @@ function gTone(f0, f1, dur, vol, type = 'sine', at = 0) {
 window.WR.sfx = {
   tick: () => { gTone(2400, 1400, 0.03, 0.05, 'square'); },                          // 드르륵
   drop: () => { gTone(420, 110, 0.18, 0.12); gTone(900, 500, 0.05, 0.04, 'triangle', 0.16); }, // 퉁, 톡
-  win: () => { [523, 659, 784, 1047].forEach((f, i) => gTone(f, f, 0.22, 0.07, 'triangle', i * 0.09)); },
-  lose: () => { gTone(392, 370, 0.18, 0.06, 'triangle'); gTone(330, 300, 0.3, 0.06, 'triangle', 0.18); },
-  nope: () => { gTone(300, 260, 0.12, 0.05, 'triangle'); }
+  win: () => { [523, 659, 784, 1047].forEach((f, i) => gTone(f, f, 0.22, 0.07, 'triangle', i * 0.09)); }
 };
 // 반짝이 (캡슐이 나올 때 퍼져요)
 const gSpark = [], sparkM = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true });
 for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), sparkM); m.visible = false; gacha.add(m); gSpark.push({ m, a: i / 12 * Math.PI * 2 + Math.random() * 0.4, v: 0.5 + Math.random() * 0.4 }); }
 const G_DUR = 1600, G_TURN = 0.5, G_DROP = 0.55; // 전체 1.6초, 손잡이 돌리기 0.8초
-let gachaRes = null, gTicks = 0, gDropped = false;
-// 누르는 순간 바로 움직이고, 결과는 도는 동안 서버에서 받아 와요
+let gTicks = 0, gDropped = false;
 window.WR.spinGacha = () => {
   if (!gachaOpened) return; // 도는 중에 또 눌러도 무시
-  gachaStart = performance.now(); gachaOpened = false; gachaRes = null; gTicks = 0; gDropped = false; gOut.visible = false;
+  gachaStart = performance.now(); gachaOpened = false; gTicks = 0; gDropped = false; gOut.visible = false;
   gOut.children[0].material.color.setHex(capColors[Math.floor(Math.random() * capColors.length)]);
   window.WR.sfx.tick();
-  window.WR.drawGacha().then(r => {
-    gachaRes = r;
-    if (r.win) gOut.children[0].material.color.setHex(0xf5c96a);
-    // 오늘 이미 뽑았거나 오류면 기계를 멈추고 바로 알려 줘요
-    if ((r.error || r.already) && !gachaOpened) { gachaOpened = true; gachaRest(); window.WR.sfx.nope(); window.WR.gacha(r); }
-  });
 };
 function gachaRest() {
   gOut.visible = false; gHandle.rotation.z = 0; gacha.rotation.z = 0; gacha.position.y = 0; gacha.scale.setScalar(0.85);
@@ -1744,10 +1728,10 @@ function gachaStep() {
   // 2) 손잡이 한 바퀴 + 기계가 덜덜 흔들리고 드르륵 소리
   const turn = Math.min(1, pr / G_TURN);
   gHandle.rotation.z = -turn * Math.PI * 2;
-  const shake = pr < G_TURN || !gachaRes ? 1 : Math.max(0, 1 - (pr - G_TURN) * 6);
+  const shake = pr < G_TURN ? 1 : Math.max(0, 1 - (pr - G_TURN) * 6);
   gacha.rotation.z = Math.sin(tt * 45) * 0.035 * shake;
   while (gTicks < 6 && turn >= (gTicks + 1) / 6) { gTicks++; window.WR.sfx.tick(); }
-  gCaps.forEach(c => { c.g.position.y = c.base.y + (pr < 0.6 || !gachaRes ? Math.abs(Math.sin(tt * 20 + c.ph)) * 0.07 * shake : 0); });
+  gCaps.forEach(c => { c.g.position.y = c.base.y + (pr < 0.6 ? Math.abs(Math.sin(tt * 20 + c.ph)) * 0.07 * shake : 0); });
   // 3) 캡슐이 툭 떨어져서 앞으로 굴러 나오고 반짝!
   if (pr > G_DROP) {
     if (!gDropped) { gDropped = true; window.WR.sfx.drop(); }
@@ -1760,11 +1744,7 @@ function gachaStep() {
     sparkM.opacity = 1 - k;
     gSpark.forEach(s => { s.m.visible = k < 1; const r = 0.1 + k * s.v; s.m.position.set(Math.cos(s.a) * r, 0.25 + Math.sin(s.a) * r * 0.8 + k * 0.1, 0.45); s.m.rotation.set(tt * 5, tt * 4, 0); });
   }
-  if (pr >= 1 && gachaRes) {
-    gachaOpened = true; gachaRest();
-    if (!gachaRes.error) (gachaRes.win ? window.WR.sfx.win : window.WR.sfx.lose)();
-    window.WR.gacha(gachaRes);
-  } // 결과가 아직이면 덜컹거리며 기다려요
+  if (pr >= 1) { gachaOpened = true; gachaRest(); window.WR.sfx.win(); window.WR.gacha(); }
 }
 const pickables = [cat.root, bun.root, bin, mailbox, gacha, ...monitors, ...clickPics];
 // small name tags above everything you can click

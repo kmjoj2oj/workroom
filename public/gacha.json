@@ -1,7 +1,0 @@
-{
-  "perDay": 1,
-  "prizes": [
-    { "name": "꽝", "percent": 80 },
-    { "name": "에셋 1장 교환권", "percent": 20, "win": true }
-  ]
-}

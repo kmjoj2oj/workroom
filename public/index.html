@@ -801,19 +801,22 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   // ----- 비설 뽑기: 구글 시트 '비설' 탭에 쓴 글이 캡슐 속 쪽지로 나와요 -----
   const gEl = document.getElementById('gacha');
   const capCols = ['#f08aa0', '#8fc7e8', '#f5c96a', '#9ed6a0', '#c4a3e6', '#f4a46c'];
-  const secretList = () => ((window.SHEET && window.SHEET.secrets) || SITE.secrets || []).filter(x => x && x.text);
+  // hol = 홀와몰 기계 (시트 '비설' 탭), crack = 므엉 기계 (시트 '크랙 비설' 탭)
+  const GINFO = { hol: { title: '홀와몰 캐릭터 제작 비설', tape: 'rgba(240,138,160,.7)' }, crack: { title: '므엉 캐릭터 제작 비설', tape: 'rgba(245,201,106,.8)' } };
+  const secretList = which => { const s = window.SHEET && window.SHEET.secrets; return ((s && !Array.isArray(s) && s[which]) || (SITE.secrets && SITE.secrets[which]) || []).filter(x => x && x.text); };
   // 같은 쪽지가 연달아 나오지 않게, 한 바퀴 다 볼 때까지 섞인 순서대로 꺼내요
-  let gBag = [], gLast = '';
-  function nextSecret() {
-    const all = secretList();
+  const gBag = { hol: [], crack: [] }, gLast = {};
+  function nextSecret(which) {
+    const all = secretList(which), bag = gBag[which];
     if (!all.length) return null;
-    if (!gBag.length) {
-      gBag = all.map((_, i) => i);
-      for (let i = gBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [gBag[i], gBag[j]] = [gBag[j], gBag[i]]; }
-      if (gBag.length > 1 && all[gBag[gBag.length - 1]].text === gLast) gBag.unshift(gBag.pop());
+    if (!bag.length) {
+      all.forEach((_, i) => bag.push(i));
+      for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+      if (bag.length > 1 && all[bag[bag.length - 1]].text === gLast[which]) bag.unshift(bag.pop());
     }
-    const x = all[gBag.pop()] || all[0]; gLast = x.text; return x;
+    const x = all[bag.pop()] || all[0]; gLast[which] = x.text; return x;
   }
+  let gWhich = 'hol';
   function findWork(x) {
     const key = (x.id || '').toLowerCase(), nm = (x.who || '').replace(/\s/g, '');
     for (let fi = 0; fi < works.length; fi++) for (let wi = 0; wi < works[fi].length; wi++) {
@@ -822,14 +825,15 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     }
     return '';
   }
-  window.WR.gacha = () => {
-    const x = nextSecret();
+  window.WR.gacha = (which = 'hol') => {
+    gWhich = GINFO[which] ? which : 'hol';
+    const x = nextSecret(gWhich), info = GINFO[gWhich];
     gEl.style.setProperty('--gc', capCols[Math.floor(Math.random() * capCols.length)]);
     const go = x ? findWork(x) : '';
     const tilt = (Math.random() * 3 - 1.5).toFixed(1);
     gEl.querySelector('.gbox').innerHTML = `<div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div>
-      <div class="gres memo" style="--tilt:${tilt}deg"><i class="tape" aria-hidden="true"></i>
-        <p class="ttl jua">✦ 캐릭터 제작 비설 ✦</p>
+      <div class="gres memo" style="--tilt:${tilt}deg"><i class="tape" aria-hidden="true" style="background:${info.tape}"></i>
+        <p class="ttl jua">✦ ${info.title} ✦</p>
         ${x ? `${x.who ? `<h3 class="jua">${esc(x.who)}</h3>` : ''}<p class="txt">${esc(x.text)}</p>`
             : '<p class="txt">아직 캡슐에 넣은 비설이 없어요.<br>곧 채워 둘게요!</p>'}
         <div class="row">${go ? `<button class="btn jua" type="button" data-gacha-go="${go}" style="border:0">캐릭터 보러 가기</button>` : ''}<button class="btn ${go ? 'line ' : ''}jua" type="button" data-gacha-again${go ? '' : ' style="border:0"'}>한 번 더</button><button class="small" type="button" data-gacha-close>닫기</button></div>
@@ -841,7 +845,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   gEl.addEventListener('click', e => {
     const go = e.target.closest('[data-gacha-go]');
     if (go) { gClose(); location.hash = go.dataset.gachaGo; return; }
-    if (e.target.closest('[data-gacha-again]')) { gEl.hidden = true; window.WR.paused = false; setTimeout(() => (window.WR.spinGacha ? window.WR.spinGacha() : window.WR.gacha()), 60); return; }
+    if (e.target.closest('[data-gacha-again]')) { gEl.hidden = true; window.WR.paused = false; setTimeout(() => (window.WR.spinGacha ? window.WR.spinGacha(gWhich) : window.WR.gacha(gWhich)), 60); return; }
     if (e.target.closest('[data-gacha-close]') || e.target === gEl) gClose();
   });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !gEl.hidden) gClose(); });
@@ -1644,32 +1648,7 @@ stickerRim(mailbox, 0.03, 0.055);
 
 stickerRim(monitors[0], 0.05, 0.085); stickerRim(monitors[1], 0.055, 0.12);
 book2.scale.setScalar(1.3);
-// 뽑기 기계 (서랍장 앞 바닥). 누르면 손잡이가 돌고 캡슐이 나와요
-const gacha = new THREE.Group(); gacha.position.set(4.6, 0, 0.6); gacha.rotation.y = -0.25; gacha.scale.setScalar(0.85); scene.add(gacha);
-const gRed = mat(0xe0566b, { roughness: 0.45 }), gCream = mat(0xfff3e2, { roughness: 0.5 }), gGold = mat(0xe8c36a, { metalness: 0.6, roughness: 0.3 });
-const gBase = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.66, 0.56, 5, 0.08), gRed); gBase.position.y = 0.33; gBase.castShadow = true; gacha.add(gBase);
-const gBand = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.1, 0.58, 3, 0.04), gCream); gBand.position.y = 0.6; gacha.add(gBand);
-const gNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.08, 28), gCream); gNeck.position.y = 0.69; gacha.add(gNeck);
-const gTop = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.08, 24), gRed); gTop.position.y = 1.24; gacha.add(gTop);
-const gBall = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), gGold); gBall.position.y = 1.32; gacha.add(gBall);
-// 앞쪽: 손잡이, 동전 넣는 곳, 캡슐 나오는 구멍
-const gHandle = new THREE.Group(); gHandle.position.set(0, 0.42, 0.285); gacha.add(gHandle);
-const gDial = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 24), gCream); gDial.rotation.x = Math.PI / 2; gHandle.add(gDial);
-const gBar = box(0.2, 0.045, 0.05, 0xfff3e2, 0, 0, 0.035, gHandle);
-const gKnob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), gGold); gKnob.position.set(0.1, 0, 0.05); gHandle.add(gKnob);
-box(0.1, 0.03, 0.02, 0x3a2418, 0.2, 0.47, 0.285, gacha);
-const gHole = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.14, 0.06, 3, 0.03), mat(0x3a2418)); gHole.position.set(0, 0.16, 0.27); gacha.add(gHole);
-const gTray = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.04, 0.12, 3, 0.02), gCream); gTray.position.set(0, 0.08, 0.32); gacha.add(gTray);
-const gLabelCv = document.createElement('canvas'); gLabelCv.width = 256; gLabelCv.height = 96;
-{ const g = gLabelCv.getContext('2d'); g.fillStyle = '#fff3e2'; g.beginPath(); g.roundRect(4, 4, 248, 88, 40); g.fill(); g.fillStyle = '#e0566b'; g.font = 'bold 58px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('뽑기!', 128, 52); }
-const gLabelTex = new THREE.CanvasTexture(gLabelCv); gLabelTex.colorSpace = THREE.SRGBColorSpace;
-const gLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.13), new THREE.MeshBasicMaterial({ map: gLabelTex, transparent: true })); gLabel.position.set(0, 0.56, 0.293); gacha.add(gLabel);
-if (document.fonts && document.fonts.load) document.fonts.load('bold 58px Jua', '뽑기!').then(() => { const g = gLabelCv.getContext('2d'); g.clearRect(0, 0, 256, 96); g.fillStyle = '#fff3e2'; g.beginPath(); g.roundRect(4, 4, 248, 88, 40); g.fill(); g.fillStyle = '#e0566b'; g.font = 'bold 58px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('뽑기!', 128, 52); gLabelTex.needsUpdate = true; }).catch(() => {});
-stickerRim(gacha, 0.03, 0.055);
-// 유리 구 + 안에 든 캡슐들 (테두리 없이)
-const gGlass = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 24), new THREE.MeshStandardMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false }));
-gGlass.position.y = 0.97; gGlass.renderOrder = 2; gacha.add(gGlass);
-const gCaps = [];
+// ----- 뽑기 기계 2대: 홀와몰(로판·케덕·루모·유니챗) / 므엉(크랙). 누르면 손잡이가 돌고 캡슐이 나와요 -----
 const capColors = [0xf08aa0, 0x8fc7e8, 0xf5c96a, 0x9ed6a0, 0xc4a3e6, 0xf4a46c];
 function makeCapsule(c) {
   const cg = new THREE.Group();
@@ -1677,16 +1656,6 @@ function makeCapsule(c) {
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xfffaf2, { roughness: 0.35 }));
   cg.add(t, b); return cg;
 }
-for (let i = 0; i < 14; i++) {
-  const cg = makeCapsule(capColors[i % capColors.length]);
-  const a = i * 2.39996, r = 0.08 + (i % 3) * 0.06, y = 0.78 + Math.floor(i / 5) * 0.11 + (i % 2) * 0.03;
-  cg.position.set(Math.cos(a) * r, y, Math.sin(a) * r); cg.rotation.set(i, i * 2, 0); gacha.add(cg);
-  gCaps.push({ g: cg, base: cg.position.clone(), ph: i });
-}
-const gOut = makeCapsule(0xf08aa0); gOut.visible = false; gacha.add(gOut);
-gacha.userData = { kind: 'gacha' };
-// 시간 기준으로 움직여서 느린 기기에서도 1.2초면 결과가 떠요 (움직임 줄이기 설정이어도 작동)
-let gachaStart = 0, gachaOpened = true;
 // ----- 뽑기 효과음 (작게, 파일 없이 브라우저에서 만들어요) -----
 let gAC = null;
 function gTone(f0, f1, dur, vol, type = 'sine', at = 0) {
@@ -1704,49 +1673,87 @@ window.WR.sfx = {
   drop: () => { gTone(420, 110, 0.18, 0.12); gTone(900, 500, 0.05, 0.04, 'triangle', 0.16); }, // 퉁, 톡
   win: () => { [523, 659, 784, 1047].forEach((f, i) => gTone(f, f, 0.22, 0.07, 'triangle', i * 0.09)); }
 };
-// 반짝이 (캡슐이 나올 때 퍼져요)
-const gSpark = [], sparkM = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true });
-for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), sparkM); m.visible = false; gacha.add(m); gSpark.push({ m, a: i / 12 * Math.PI * 2 + Math.random() * 0.4, v: 0.5 + Math.random() * 0.4 }); }
 const G_DUR = 1600, G_TURN = 0.5, G_DROP = 0.55; // 전체 1.6초, 손잡이 돌리기 0.8초
-let gTicks = 0, gDropped = false;
-window.WR.spinGacha = () => {
-  if (!gachaOpened) return; // 도는 중에 또 눌러도 무시
-  gachaStart = performance.now(); gachaOpened = false; gTicks = 0; gDropped = false; gOut.visible = false;
-  gOut.children[0].material.color.setHex(capColors[Math.floor(Math.random() * capColors.length)]);
-  window.WR.sfx.tick();
-};
-function gachaRest() {
-  gOut.visible = false; gHandle.rotation.z = 0; gacha.rotation.z = 0; gacha.position.y = 0; gacha.scale.setScalar(0.85);
-  gSpark.forEach(s => { s.m.visible = false; });
-}
-function gachaStep() {
-  if (gachaOpened) return;
-  const el = performance.now() - gachaStart, pr = Math.min(1, el / G_DUR), tt = performance.now() / 1000;
-  // 1) 누르자마자 꾹 눌렸다가 튀어 올라요
-  const sq = el < 260 ? Math.sin(el / 260 * Math.PI) : 0;
-  gacha.scale.set(0.85 * (1 + sq * 0.1), 0.85 * (1 - sq * 0.14), 0.85 * (1 + sq * 0.1));
-  // 2) 손잡이 한 바퀴 + 기계가 덜덜 흔들리고 드르륵 소리
-  const turn = Math.min(1, pr / G_TURN);
-  gHandle.rotation.z = -turn * Math.PI * 2;
-  const shake = pr < G_TURN ? 1 : Math.max(0, 1 - (pr - G_TURN) * 6);
-  gacha.rotation.z = Math.sin(tt * 45) * 0.035 * shake;
-  while (gTicks < 6 && turn >= (gTicks + 1) / 6) { gTicks++; window.WR.sfx.tick(); }
-  gCaps.forEach(c => { c.g.position.y = c.base.y + (pr < 0.6 ? Math.abs(Math.sin(tt * 20 + c.ph)) * 0.07 * shake : 0); });
-  // 3) 캡슐이 툭 떨어져서 앞으로 굴러 나오고 반짝!
-  if (pr > G_DROP) {
-    if (!gDropped) { gDropped = true; window.WR.sfx.drop(); }
-    // 구멍에서 앞으로 톡 튀어나와 바닥에 통통 굴러요
-    const q = Math.min(1, (pr - G_DROP) / 0.35), hop = Math.abs(Math.sin(q * Math.PI * 2)) * 0.22 * (1 - q * 0.6);
-    gOut.visible = true; gOut.scale.setScalar(1.3 + 0.5 * q);
-    gOut.position.set(q * 0.05, 0.16 + (0.07 - 0.16) * q + hop, 0.3 + q * 0.45); gOut.rotation.x = q * 8;
-    gacha.position.y = Math.max(0, Math.sin(Math.min(1, (pr - G_DROP) / 0.15) * Math.PI)) * 0.06;
-    const k = Math.min(1, (pr - G_DROP) / 0.4);
-    sparkM.opacity = 1 - k;
-    gSpark.forEach(s => { s.m.visible = k < 1; const r = 0.1 + k * s.v; s.m.position.set(Math.cos(s.a) * r, 0.25 + Math.sin(s.a) * r * 0.8 + k * 0.1, 0.45); s.m.rotation.set(tt * 5, tt * 4, 0); });
+function makeGacha(which, x, z, rotY, body, ink) {
+  const S = 0.85;
+  const gacha = new THREE.Group(); gacha.position.set(x, 0, z); gacha.rotation.y = rotY; gacha.scale.setScalar(S); scene.add(gacha);
+  const gBody = mat(body, { roughness: 0.45 }), gCream = mat(0xfff3e2, { roughness: 0.5 }), gGold = mat(0xe8c36a, { metalness: 0.6, roughness: 0.3 });
+  const gBase = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.66, 0.56, 5, 0.08), gBody); gBase.position.y = 0.33; gBase.castShadow = true; gacha.add(gBase);
+  const gBand = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.1, 0.58, 3, 0.04), gCream); gBand.position.y = 0.6; gacha.add(gBand);
+  const gNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.08, 28), gCream); gNeck.position.y = 0.69; gacha.add(gNeck);
+  const gTop = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.08, 24), gBody); gTop.position.y = 1.24; gacha.add(gTop);
+  const gBall = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), gGold); gBall.position.y = 1.32; gacha.add(gBall);
+  // 앞쪽: 손잡이, 동전 넣는 곳, 캡슐 나오는 구멍
+  const gHandle = new THREE.Group(); gHandle.position.set(0, 0.42, 0.285); gacha.add(gHandle);
+  const gDial = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 24), gCream); gDial.rotation.x = Math.PI / 2; gHandle.add(gDial);
+  box(0.2, 0.045, 0.05, 0xfff3e2, 0, 0, 0.035, gHandle);
+  const gKnob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), gGold); gKnob.position.set(0.1, 0, 0.05); gHandle.add(gKnob);
+  box(0.1, 0.03, 0.02, 0x3a2418, 0.2, 0.47, 0.285, gacha);
+  const gHole = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.14, 0.06, 3, 0.03), mat(0x3a2418)); gHole.position.set(0, 0.16, 0.27); gacha.add(gHole);
+  const gTray = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.04, 0.12, 3, 0.02), gCream); gTray.position.set(0, 0.08, 0.32); gacha.add(gTray);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96;
+  const paint = () => { const g = cv.getContext('2d'); g.clearRect(0, 0, 256, 96); g.fillStyle = '#fff3e2'; g.beginPath(); g.roundRect(4, 4, 248, 88, 40); g.fill(); g.fillStyle = ink; g.font = 'bold 58px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('뽑기!', 128, 52); };
+  paint();
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const gLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.13), new THREE.MeshBasicMaterial({ map: tex, transparent: true })); gLabel.position.set(0, 0.56, 0.293); gacha.add(gLabel);
+  if (document.fonts && document.fonts.load) document.fonts.load('bold 58px Jua', '뽑기!').then(() => { paint(); tex.needsUpdate = true; }).catch(() => {});
+  stickerRim(gacha, 0.03, 0.055);
+  // 유리 구 + 안에 든 캡슐들 (테두리 없이)
+  const gGlass = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 24), new THREE.MeshStandardMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false }));
+  gGlass.position.y = 0.97; gGlass.renderOrder = 2; gacha.add(gGlass);
+  const gCaps = [];
+  for (let i = 0; i < 14; i++) {
+    const cg = makeCapsule(capColors[(i + (which === 'crack' ? 2 : 0)) % capColors.length]);
+    const a = i * 2.39996, r = 0.08 + (i % 3) * 0.06, y = 0.78 + Math.floor(i / 5) * 0.11 + (i % 2) * 0.03;
+    cg.position.set(Math.cos(a) * r, y, Math.sin(a) * r); cg.rotation.set(i, i * 2, 0); gacha.add(cg);
+    gCaps.push({ g: cg, base: cg.position.clone(), ph: i });
   }
-  if (pr >= 1) { gachaOpened = true; gachaRest(); window.WR.sfx.win(); window.WR.gacha(); }
+  const gOut = makeCapsule(0xf08aa0); gOut.visible = false; gacha.add(gOut);
+  // 반짝이 (캡슐이 나올 때 퍼져요)
+  const gSpark = [], sparkM = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true });
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), sparkM); m.visible = false; gacha.add(m); gSpark.push({ m, a: i / 12 * Math.PI * 2 + Math.random() * 0.4, v: 0.5 + Math.random() * 0.4 }); }
+  gacha.userData = { kind: 'gacha', which };
+  // 시간 기준으로 움직여서 느린 기기에서도 1.6초면 쪽지가 떠요
+  let start = 0, idle = true, ticks = 0, dropped = false;
+  const rest = () => { gOut.visible = false; gHandle.rotation.z = 0; gacha.rotation.z = 0; gacha.position.y = 0; gacha.scale.setScalar(S); gSpark.forEach(s => { s.m.visible = false; }); };
+  const spin = () => {
+    if (!idle) return; // 도는 중에 또 눌러도 무시
+    start = performance.now(); idle = false; ticks = 0; dropped = false; gOut.visible = false;
+    gOut.children[0].material.color.setHex(capColors[Math.floor(Math.random() * capColors.length)]);
+    window.WR.sfx.tick();
+  };
+  const step = () => {
+    if (idle) return;
+    const el = performance.now() - start, pr = Math.min(1, el / G_DUR), tt = performance.now() / 1000;
+    // 1) 누르자마자 꾹 눌렸다가 튀어 올라요
+    const sq = el < 260 ? Math.sin(el / 260 * Math.PI) : 0;
+    gacha.scale.set(S * (1 + sq * 0.1), S * (1 - sq * 0.14), S * (1 + sq * 0.1));
+    // 2) 손잡이 한 바퀴 + 기계가 덜덜 흔들리고 드르륵 소리
+    const turn = Math.min(1, pr / G_TURN);
+    gHandle.rotation.z = -turn * Math.PI * 2;
+    const shake = pr < G_TURN ? 1 : Math.max(0, 1 - (pr - G_TURN) * 6);
+    gacha.rotation.z = Math.sin(tt * 45) * 0.035 * shake;
+    while (ticks < 6 && turn >= (ticks + 1) / 6) { ticks++; window.WR.sfx.tick(); }
+    gCaps.forEach(c => { c.g.position.y = c.base.y + (pr < 0.6 ? Math.abs(Math.sin(tt * 20 + c.ph)) * 0.07 * shake : 0); });
+    // 3) 캡슐이 구멍에서 톡 튀어나와 바닥에 통통 구르고 반짝!
+    if (pr > G_DROP) {
+      if (!dropped) { dropped = true; window.WR.sfx.drop(); }
+      const q = Math.min(1, (pr - G_DROP) / 0.35), hop = Math.abs(Math.sin(q * Math.PI * 2)) * 0.22 * (1 - q * 0.6);
+      gOut.visible = true; gOut.scale.setScalar(1.3 + 0.5 * q);
+      gOut.position.set(q * 0.05, 0.16 + (0.07 - 0.16) * q + hop, 0.3 + q * 0.45); gOut.rotation.x = q * 8;
+      gacha.position.y = Math.max(0, Math.sin(Math.min(1, (pr - G_DROP) / 0.15) * Math.PI)) * 0.06;
+      const k = Math.min(1, (pr - G_DROP) / 0.4);
+      sparkM.opacity = 1 - k;
+      gSpark.forEach(s => { s.m.visible = k < 1; const r = 0.1 + k * s.v; s.m.position.set(Math.cos(s.a) * r, 0.25 + Math.sin(s.a) * r * 0.8 + k * 0.1, 0.45); s.m.rotation.set(tt * 5, tt * 4, 0); });
+    }
+    if (pr >= 1) { idle = true; rest(); window.WR.sfx.win(); window.WR.gacha(which); }
+  };
+  return { g: gacha, spin, step };
 }
-const pickables = [cat.root, bun.root, bin, mailbox, gacha, ...monitors, ...clickPics];
+const gachas = { hol: makeGacha('hol', 4.15, 0.65, -0.2, 0xe0566b, '#e0566b'), crack: makeGacha('crack', 5.1, 0.35, -0.35, 0xf2c14e, '#c98a1a') };
+window.WR.spinGacha = (which = 'hol') => gachas[which] && gachas[which].spin();
+function gachaStep() { gachas.hol.step(); gachas.crack.step(); }
+const pickables = [cat.root, bun.root, bin, mailbox, gachas.hol.g, gachas.crack.g, ...monitors, ...clickPics];
 // small name tags above everything you can click
 const tagCanvases = [];
 function nameTag(text, parent, x, y, z, h = 0.28) {
@@ -1778,7 +1785,8 @@ nameTag('크랙', monitors[0], 0, 1.3, 0);
 nameTag('로판·케덕·루모·유니챗', monitors[1], 0, 1.3, 0);
 nameTag('미공개 캐릭터', bin, 0, 1.85, 0);
 nameTag('질문함', mailbox, 0, 1.9, 0);
-nameTag('뽑기', gacha, 0, 1.62, 0);
+nameTag('홀와몰 뽑기', gachas.hol.g, 0, 1.62, 0);
+nameTag('므엉 뽑기', gachas.crack.g, 0, 1.62, 0);
 outline.selectedObjects = pickables;
 let down = null;
 function pick(e) {
@@ -1806,7 +1814,7 @@ canvas.addEventListener('pointerup', e => {
   const k = o.userData.kind;
   if (k === 'hidden') { binHop = 0.6; setTimeout(() => { location.hash = 'hidden'; }, 450); }
   if (k === 'frame') { WR.openImage(o.userData.src); }
-  if (k === 'gacha') { window.WR.spinGacha(); }
+  if (k === 'gacha') { window.WR.spinGacha(o.userData.which); }
   if (k === 'note') { flag.rotation.z = -1.2; setTimeout(() => WR.openAsk(), 350); }
   if (k === 'pc') { o.scale.setScalar(1.06); setTimeout(() => o.scale.setScalar(1), 180); setTimeout(() => WR.openPC(o.userData.id), 250); }
   if (k === 'cat') { cat.stop = 2.6; document.getElementById('b-cat').textContent = cat.state === 'snack' ? '귤 까먹는 중~ 하나 줄까?' : cat.state === 'work' ? '지금 작업 중이야' : '잠깐 귤 먹으러 가는 중!'; showBubble('b-cat'); }

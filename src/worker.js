@@ -264,7 +264,8 @@ function rowsToChars(rows) {
   })).filter(c => c.name && !c.hide);
 }
 // ----- 비설 뽑기: 시트의 '비설' 탭 (캐릭터 | 비설 | 숨김) -----
-const SECRET_TAB = '비설';
+// 기계마다 탭이 따로예요. 이름은 둘 중 아무거나 쓰면 돼요
+const SECRET_TABS = { hol: ['비설', '홀와몰 비설'], crack: ['크랙 비설', '므엉 비설'] };
 function rowsToSecrets(rows) {
   if (!rows.length) return null;
   const head = rows[0].map(h => h.trim());
@@ -296,15 +297,18 @@ async function sheetData(request, env, ctx) {
         if (list) platforms[tab] = list;
       } catch (e) {} finally { clearTimeout(t); }
     }));
-    let secrets = null;
-    {
+    const secrets = {};
+    const getTab = async tab => {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
       try {
-        const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(SECRET_TAB)}`, { signal: ctl.signal });
+        const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(tab)}`, { signal: ctl.signal });
         const txt = r.ok ? await r.text() : '';
-        if (txt && !/^\s*</.test(txt)) secrets = rowsToSecrets(parseCsv(txt));
-      } catch (e) {} finally { clearTimeout(t); }
-    }
+        return txt && !/^\s*</.test(txt) ? rowsToSecrets(parseCsv(txt)) : null;
+      } catch (e) { return null; } finally { clearTimeout(t); }
+    };
+    await Promise.all(Object.entries(SECRET_TABS).map(async ([k, names]) => {
+      for (const n of names) { const list = await getTab(n); if (list) { secrets[k] = list; return; } }
+    }));
     const js = 'window.SHEET = ' + JSON.stringify({ at: Date.now(), platforms, secrets }) + ';\n';
     if (Object.keys(platforms).length) ctx.waitUntil(cache.put(key, new Response(js, { headers: { 'cache-control': 'max-age=300' } })));
     return out(js);

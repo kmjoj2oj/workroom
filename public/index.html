@@ -215,7 +215,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 .trashcard .ph{background-image:repeating-linear-gradient(35deg,transparent 0 18px,rgba(120,90,60,.08) 18px 20px)}
 </style>
 <section id="sheet" aria-live="polite"></section>
-<div id="gacha" role="dialog" aria-modal="true" aria-label="비설 뽑기" hidden><div class="gbox"><div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div><div class="gres"></div></div></div>
+<div id="gacha" role="dialog" aria-modal="true" aria-label="TMI 뽑기" hidden><div class="gbox"><div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div><div class="gres"></div></div></div>
 <div id="lightbox" role="dialog" aria-modal="true" aria-label="그림 크게 보기" hidden><a class="lbdl jua" href="#" download>⬇ 저장</a><button type="button" class="lbpath" hidden></button><button type="button" class="lbx" aria-label="닫기">✕</button><img alt="액자 그림"></div>
 
 <script type="importmap">
@@ -802,7 +802,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   const gEl = document.getElementById('gacha');
   const capCols = ['#f08aa0', '#8fc7e8', '#f5c96a', '#9ed6a0', '#c4a3e6', '#f4a46c'];
   // hol = 홀와몰 기계 (시트 '비설' 탭), crack = 므엉 기계 (시트 '크랙 비설' 탭)
-  const GINFO = { hol: { title: '홀와몰 캐릭터 제작 비설', tape: 'rgba(240,138,160,.7)' }, crack: { title: '므엉 캐릭터 제작 비설', tape: 'rgba(245,201,106,.8)' } };
+  const GINFO = { hol: { title: '홀와몰 TMI', tape: 'rgba(240,138,160,.7)' }, crack: { title: '김므엉 TMI', tape: 'rgba(245,201,106,.8)' } };
   const secretList = which => { const s = window.SHEET && window.SHEET.secrets; return ((s && !Array.isArray(s) && s[which]) || (SITE.secrets && SITE.secrets[which]) || []).filter(x => x && x.text); };
   // 같은 쪽지가 연달아 나오지 않게, 한 바퀴 다 볼 때까지 섞인 순서대로 꺼내요
   const gBag = { hol: [], crack: [] }, gLast = {};
@@ -835,7 +835,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       <div class="gres memo" style="--tilt:${tilt}deg"><i class="tape" aria-hidden="true" style="background:${info.tape}"></i>
         <p class="ttl jua">✦ ${info.title} ✦</p>
         ${x ? `${x.who ? `<h3 class="jua">${esc(x.who)}</h3>` : ''}<p class="txt">${esc(x.text)}</p>`
-            : '<p class="txt">아직 캡슐에 넣은 비설이 없어요.<br>곧 채워 둘게요!</p>'}
+            : '<p class="txt">아직 캡슐에 넣은 TMI가 없어요.<br>곧 채워 둘게요!</p>'}
         <div class="row">${go ? `<button class="btn jua" type="button" data-gacha-go="${go}" style="border:0">캐릭터 보러 가기</button>` : ''}<button class="btn ${go ? 'line ' : ''}jua" type="button" data-gacha-again${go ? '' : ' style="border:0"'}>한 번 더</button><button class="small" type="button" data-gacha-close>닫기</button></div>
       </div>`;
     gEl.hidden = false; window.WR.paused = true;
@@ -1785,8 +1785,8 @@ nameTag('크랙', monitors[0], 0, 1.3, 0);
 nameTag('로판·케덕·루모·유니챗', monitors[1], 0, 1.3, 0);
 nameTag('미공개 캐릭터', bin, 0, 1.85, 0);
 nameTag('질문함', mailbox, 0, 1.9, 0);
-nameTag('홀와몰 뽑기', gachas.hol.g, 0, 1.62, 0);
-nameTag('므엉 뽑기', gachas.crack.g, 0, 1.62, 0);
+nameTag('홀와몰 TMI', gachas.hol.g, 0, 1.62, 0);
+nameTag('김므엉 TMI', gachas.crack.g, 0, 1.62, 0);
 outline.selectedObjects = pickables;
 let down = null;
 function pick(e) {

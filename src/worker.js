@@ -34,6 +34,9 @@ async function ensureTable(env) {
     try { await env.DB.prepare('ALTER TABLE asks ADD COLUMN ' + c).run(); } catch (e) { /* already there */ }
   }
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS gacha_log (who TEXT, at INTEGER)').run();
+  for (const c of ['prize TEXT', 'win INTEGER', 'code TEXT']) {
+    try { await env.DB.prepare('ALTER TABLE gacha_log ADD COLUMN ' + c).run(); } catch (e) { /* already there */ }
+  }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS gacha_log_who ON gacha_log (who, at)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS gacha_wins (code TEXT PRIMARY KEY, prize TEXT, at INTEGER, used INTEGER DEFAULT 0)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS ask_images (id TEXT PRIMARY KEY, ask_id TEXT, kind TEXT, mime TEXT, data TEXT, w INTEGER, h INTEGER, created_at INTEGER)').run();
@@ -268,26 +271,29 @@ function rowsToChars(rows) {
 }
 // ----- 뽑기: 확률은 public/gacha.json, 결과는 서버에서 정해요 (화면에서 조작 불가) -----
 const GACHA_DEFAULT = [{ name: '꽝', percent: 80 }, { name: '에셋 1장 교환권', percent: 20, win: true }];
-const GACHA_GAP = 3000, GACHA_HOUR = 60; // 3초에 한 번, 한 시간에 60번까지
-async function gachaPrizes(request, env) {
+// 기본: IP당 하루 1번 (한국 시간 밤 12시에 초기화). gacha.json 의 perDay 로 바꿀 수 있어요
+async function gachaConf(request, env) {
+  let prizes = GACHA_DEFAULT, perDay = 1;
   try {
     const j = await (await env.ASSETS.fetch(new Request(new URL('/gacha.json', request.url)))).json();
     const list = (j.prizes || []).filter(p => p && p.name && Number(p.percent) > 0);
-    if (list.length) return list.map(p => ({ name: String(p.name).slice(0, 40), percent: Number(p.percent), win: !!p.win }));
+    if (list.length) prizes = list.map(p => ({ name: String(p.name).slice(0, 40), percent: Number(p.percent), win: !!p.win }));
+    if (Number(j.perDay) >= 1) perDay = Math.floor(Number(j.perDay));
   } catch (e) {}
-  return GACHA_DEFAULT;
+  return { prizes, perDay };
 }
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 async function drawGacha(request, env) {
-  const now = Date.now(), day = Math.floor(now / 86400000);
-  // IP는 저장하지 않고, 하루마다 바뀌는 해시만 남겨요
+  const now = Date.now(), day = Math.floor((now + 9 * 3600000) / 86400000); // 한국 날짜
+  // IP는 저장하지 않고, 날짜마다 바뀌는 해시만 남겨요
   const who = b64(await crypto.subtle.digest('SHA-256', enc.encode('wr-gacha|' + day + '|' + (request.headers.get('cf-connecting-ip') || '-')))).slice(0, 24);
-  const st = await env.DB.prepare('SELECT MAX(at) AS m, COUNT(*) AS n FROM gacha_log WHERE who = ? AND at > ?').bind(who, now - 3600000).first();
-  if (st && st.m && now - st.m < GACHA_GAP) return json({ error: '너무 빨라요! 잠깐만 기다렸다가 다시 돌려 주세요.', wait: GACHA_GAP - (now - st.m) }, 429);
-  if (st && st.n >= GACHA_HOUR) return json({ error: '오늘 너무 많이 돌렸어요. 조금 쉬었다가 다시 와 주세요!' }, 429);
-  await env.DB.prepare('INSERT INTO gacha_log (who, at) VALUES (?, ?)').bind(who, now).run();
-  if (rand() < 0.02) await env.DB.prepare('DELETE FROM gacha_log WHERE at < ?').bind(now - 86400000).run();
-  const prizes = await gachaPrizes(request, env), total = prizes.reduce((a, p) => a + p.percent, 0);
+  const { prizes, perDay } = await gachaConf(request, env), total = prizes.reduce((a, p) => a + p.percent, 0);
+  const odds = prizes.map(p => ({ name: p.name, percent: Math.round(p.percent / total * 1000) / 10 }));
+  const done = (await env.DB.prepare('SELECT prize, win, code, at FROM gacha_log WHERE who = ? AND prize IS NOT NULL ORDER BY at DESC').bind(who).all()).results || [];
+  if (done.length >= perDay) {
+    const last = done.find(d => d.win) || done[0];
+    return json({ already: true, perDay, prize: last.prize, win: !!last.win, code: last.code || null, at: last.at, odds });
+  }
   let r = rand() * total, pick = prizes[prizes.length - 1];
   for (const p of prizes) { if ((r -= p.percent) < 0) { pick = p; break; } }
   let code = null;
@@ -296,7 +302,9 @@ async function drawGacha(request, env) {
     code = Array.from(c, (x, i) => (i === 4 ? '-' : '') + A[x % 32]).join('');
     await env.DB.prepare('INSERT INTO gacha_wins (code, prize, at, used) VALUES (?, ?, ?, 0)').bind(code, pick.name, now).run();
   }
-  return json({ prize: pick.name, win: pick.win, code, at: now, odds: prizes.map(p => ({ name: p.name, percent: Math.round(p.percent / total * 1000) / 10 })) });
+  await env.DB.prepare('INSERT INTO gacha_log (who, at, prize, win, code) VALUES (?, ?, ?, ?, ?)').bind(who, now, pick.name, pick.win ? 1 : 0, code).run();
+  if (rand() < 0.05) await env.DB.prepare('DELETE FROM gacha_log WHERE at < ?').bind(now - 3 * 86400000).run();
+  return json({ prize: pick.name, win: pick.win, code, at: now, perDay, left: perDay - done.length - 1, odds });
 }
 async function checkGacha(request, env) {
   if (adminState(request, env) !== 'ok') return json({ error: '관리자만 확인할 수 있어요.' }, 403);

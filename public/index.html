@@ -811,8 +811,8 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   // ----- 뽑기 기계: 결과는 서버(/api/gacha)가 정해요. 확률은 public/gacha.json 에서 바꿔요 -----
   const gEl = document.getElementById('gacha');
   const capCols = ['#f08aa0', '#8fc7e8', '#9ed6a0', '#c4a3e6', '#f4a46c'];
-  const gNote = '<p class="note">뽑기는 몇 번이든 돌릴 수 있어요. 다만 너무 빠르게 연달아 돌리면 잠깐 막힐 수 있어요.</p>';
-  const gBtns = (win) => `<div class="row">${win ? '<button class="btn jua" type="button" data-gacha-ask style="border:0">ASK 쓰러 가기</button>' : ''}<button class="btn ${win ? 'line ' : ''}jua" type="button" data-gacha-again${win ? '' : ' style="border:0"'}>한 번 더</button><button class="small" type="button" data-gacha-close>닫기</button></div>`;
+  const gNote = res => `<p class="note">뽑기는 하루에 ${res.perDay > 1 ? res.perDay + '번' : '한 번'}만 할 수 있어요. (밤 12시에 초기화)</p>`;
+  const gBtns = (win, again) => `<div class="row">${win ? '<button class="btn jua" type="button" data-gacha-ask style="border:0">ASK 쓰러 가기</button>' : ''}${again ? `<button class="btn ${win ? 'line ' : ''}jua" type="button" data-gacha-again${win ? '' : ' style="border:0"'}>한 번 더</button>` : ''}<button class="${win || again ? 'small' : 'btn jua'}" type="button" data-gacha-close${win || again ? '' : ' style="border:0"'}>닫기</button></div>`;
   // 서버에 결과를 먼저 물어봐요 (기계가 도는 동안 기다릴 필요 없게)
   window.WR.drawGacha = async () => {
     try {
@@ -824,23 +824,24 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   window.WR.gacha = (res) => {
     res = res || { error: '뽑기 결과를 받지 못했어요.' };
     let inner;
+    const again = res.left > 0, head = res.already ? '<p class="ttl jua">✦ 오늘은 이미 뽑았어요 ✦</p><p class="in" style="margin:0 0 6px">내일 다시 와 주세요! 오늘 결과는 이거예요.</p>' : '<p class="ttl jua">✦ 뽑기 결과 ✦</p>';
     if (res.error) {
       gEl.style.setProperty('--gc', '#cdbba6');
-      inner = `<p class="ttl jua">✦ 잠깐만요 ✦</p><div class="big">⏳</div><p class="in">${esc(res.error)}</p>${gNote}${gBtns(false)}`;
+      inner = `<p class="ttl jua">✦ 잠깐만요 ✦</p><div class="big">⏳</div><p class="in">${esc(res.error)}</p>${gBtns(false, false)}`;
     } else if (res.win) {
       const t = new Date(res.at).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
       gEl.style.setProperty('--gc', '#f5c96a');
-      inner = `<p class="ttl jua">✦ 뽑기 결과 ✦</p><div class="big">🎉</div><h3 class="jua">당첨!</h3><span class="pf jua">${esc(res.prize)}</span>
+      inner = `${head}<div class="big">🎉</div><h3 class="jua">당첨!</h3><span class="pf jua">${esc(res.prize)}</span>
         <div class="code jua">${esc(res.code)}</div><p class="when">${esc(t)}</p>
-        <p class="in"><b>당첨되신 분은 이 화면을 캡처해서<br>ASK에 당첨 인증샷(이미지)으로 첨부해 보내 주세요!</b><br>코드가 잘 보이게 찍어 주세요.</p>${gNote}${gBtns(true)}`;
+        <p class="in"><b>당첨되신 분은 이 화면을 캡처해서<br>ASK에 당첨 인증샷(이미지)으로 첨부해 보내 주세요!</b><br>코드가 잘 보이게 찍어 주세요.</p>${gNote(res)}${gBtns(true, again)}`;
     } else {
       gEl.style.setProperty('--gc', capCols[Math.floor(Math.random() * capCols.length)]);
-      inner = `<p class="ttl jua">✦ 뽑기 결과 ✦</p><div class="big">🥲</div><h3 class="jua">${esc(res.prize)}!</h3><p class="in">아쉽지만 다음 기회에…</p>${gNote}${gBtns(false)}`;
+      inner = `${head}<div class="big">🥲</div><h3 class="jua">${esc(res.prize)}!</h3><p class="in">아쉽지만 다음 기회에…</p>${gNote(res)}${gBtns(false, again)}`;
     }
     const odds = res.odds ? `<p class="odds">${res.odds.map(o => esc(o.name) + ' ' + o.percent + '%').join(' · ')}</p>` : '';
     gEl.querySelector('.gbox').innerHTML = `<div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div><div class="gres${res.win ? ' win' : ''}">${inner}${odds}</div>`;
     gEl.hidden = false; window.WR.paused = true;
-    setTimeout(() => { const b = gEl.querySelector('[data-gacha-ask], [data-gacha-again]'); if (b) b.focus(); }, 1100);
+    setTimeout(() => { const b = gEl.querySelector('[data-gacha-ask], [data-gacha-again], [data-gacha-close]'); if (b) b.focus(); }, 1100);
   };
   const gClose = () => { gEl.hidden = true; window.WR.paused = false; };
   gEl.addEventListener('click', e => {
@@ -1687,7 +1688,7 @@ let gachaRes = null, gachaAsking = false;
 window.WR.spinGacha = async () => {
   if (!gachaOpened || gachaAsking) return;
   gachaAsking = true; gachaRes = await window.WR.drawGacha(); gachaAsking = false;
-  if (gachaRes.error) { window.WR.gacha(gachaRes); return; }
+  if (gachaRes.error || gachaRes.already) { window.WR.gacha(gachaRes); return; }
   gachaStart = performance.now(); gachaOpened = false; gOut.visible = false;
   gOut.children[0].material.color.setHex(gachaRes.win ? 0xf5c96a : capColors[Math.floor(Math.random() * capColors.length)]);
 };

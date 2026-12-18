@@ -909,6 +909,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !gEl.hidden) gClose(); });
   window.WR.openImage = (src, thumb) => {
+    lb._openedAt = performance.now();
     if (!safeUrl(src)) return;
     const t = ++lbTicket, old = lb.querySelector('img'), img = document.createElement('img');
     img.alt = old ? old.alt : '그림';
@@ -936,7 +937,8 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     (navigator.clipboard ? navigator.clipboard.writeText(path).then(() => done(true), () => done(false)) : done(false));
   });
   const closeLb = () => { lbTicket++; lb.hidden = true; window.WR.paused = sheet.classList.contains('on'); };
-  lb.addEventListener('click', e => { if (e.target !== lb.querySelector('img')) closeLb(); });
+  // 폰에서 탭으로 열면 손을 뗄 때 생기는 클릭이 바로 닫아 버려서, 열고 0.45초 동안은 닫지 않아요
+  lb.addEventListener('click', e => { if (performance.now() - (lb._openedAt || 0) < 450) return; if (e.target !== lb.querySelector('img')) closeLb(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.hidden) closeLb(); });
   window.WR.openPC = id => {
     if (id === 'duck') { const i = platforms.findIndex(p => p.name === '크랙'); location.hash = 'folder-' + ((i < 0 ? 0 : i) + 1); }
@@ -1868,8 +1870,9 @@ canvas.addEventListener('pointermove', e => {
   }
 });
 addEventListener('pointerup', () => { dragX = null; });
+addEventListener('pointercancel', () => { dragX = null; down = null; });
 canvas.addEventListener('pointerup', e => {
-  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) { down = null; return; }
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (e.pointerType === 'touch' ? 14 : 6)) { down = null; return; } // 손가락은 살짝 밀려도 탭으로 쳐요
   down = null;
   const o = pick(e); if (!o) return;
   const k = o.userData.kind;

@@ -158,6 +158,15 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 #gacha .gres.memo .row{margin-top:18px}
 @keyframes gshowmemo{from{opacity:0;transform:translateY(30px) rotate(0) scale(.85)}to{opacity:1;transform:translateY(0) rotate(var(--tilt)) scale(1)}}
 #gacha .gres.memo{animation:gshowmemo .45s 1.05s ease-out forwards}
+#gacha .gres.memo .prog{margin:14px 0 0;text-align:center;font-size:13px;color:#a0826d}
+#gacha .gbox:has(.tmiall){width:min(560px,94vw)}
+#gacha .gres.tmiall{animation:gshowmemo .3s ease-out forwards;padding-bottom:16px}
+#gacha .gres.tmiall ul{list-style:none;margin:8px 0 0;padding:0 6px 0 0;max-height:62vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
+#gacha .gres.tmiall li{background:rgba(255,255,255,.75);border:2px dashed #ecd8bb;border-radius:12px;padding:10px 12px}
+#gacha .gres.tmiall li b{display:block;font-size:17px;color:#5c4334}
+#gacha .gres.tmiall li p{margin:4px 0 0;font-family:'Gaegu',cursive;font-size:19px;line-height:1.45;color:#3f2c22;white-space:pre-line;word-break:keep-all}
+#gacha .gres.tmiall li .small{margin-top:6px}
+#gacha .gres.tmiall li.locked p{color:#b9a491;font-family:inherit;font-size:14px}
 @media (prefers-reduced-motion:reduce){#gacha .gres.memo{animation:none;opacity:1;transform:rotate(var(--tilt))}}
 @media (prefers-reduced-motion:reduce){#gacha .gcap{display:none}#gacha .gres{animation:none;opacity:1;transform:none}}
 .lbdl{position:absolute;top:14px;right:72px;height:48px;border-radius:999px;background:#fff7ec;color:#3f2c22;font-size:15px;display:inline-flex;align-items:center;gap:6px;padding:0 16px;text-decoration:none;font-family:inherit}
@@ -804,17 +813,28 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   // hol = 홀와몰 기계 (시트 '비설' 탭), crack = 므엉 기계 (시트 '크랙 비설' 탭)
   const GINFO = { hol: { title: '홀와몰 TMI', tape: 'rgba(240,138,160,.7)' }, crack: { title: '김므엉 TMI', tape: 'rgba(245,201,106,.8)' } };
   const secretList = which => { const s = window.SHEET && window.SHEET.secrets; return ((s && !Array.isArray(s) && s[which]) || (SITE.secrets && SITE.secrets[which]) || []).filter(x => x && x.text); };
-  // 같은 쪽지가 연달아 나오지 않게, 한 바퀴 다 볼 때까지 섞인 순서대로 꺼내요
+  // 열어 본 쪽지는 이 브라우저에 기억해요 (다음에 와도 이어서). 다 열면 '전체 보기'가 열려요
+  const tmiKey = x => { let h = 0; const t = (x.id || '') + '|' + x.text; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+  const seenLoad = which => { try { return new Set(JSON.parse(localStorage.getItem('wr-tmi-' + which) || '[]')); } catch (e) { return new Set(); } };
+  const seenSave = (which, set) => { try { localStorage.setItem('wr-tmi-' + which, JSON.stringify([...set])); } catch (e) {} };
+  // 안 본 쪽지부터 섞어서 꺼내요 (같은 쪽지가 연달아 나오지 않게)
   const gBag = { hol: [], crack: [] }, gLast = {};
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function nextSecret(which) {
-    const all = secretList(which), bag = gBag[which];
+    const all = secretList(which);
     if (!all.length) return null;
+    const seen = seenLoad(which);
+    let bag = gBag[which].filter(i => i < all.length);
     if (!bag.length) {
-      all.forEach((_, i) => bag.push(i));
-      for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+      const idx = all.map((_, i) => i), un = shuffle(idx.filter(i => !seen.has(tmiKey(all[i])))), old = shuffle(idx.filter(i => seen.has(tmiKey(all[i]))));
+      bag = [...old, ...un]; // pop() 이 뒤에서 꺼내니까 안 본 게 먼저 나와요
       if (bag.length > 1 && all[bag[bag.length - 1]].text === gLast[which]) bag.unshift(bag.pop());
     }
-    const x = all[bag.pop()] || all[0]; gLast[which] = x.text; return x;
+    const x = all[bag.pop()] || all[0]; gBag[which] = bag; gLast[which] = x.text;
+    const before = all.every(y => seen.has(tmiKey(y)));
+    seen.add(tmiKey(x)); seenSave(which, seen);
+    const n = all.filter(y => seen.has(tmiKey(y))).length;
+    return { x, n, total: all.length, justDone: !before && n === all.length };
   }
   let gWhich = 'hol';
   // 이름: 에셋id 로 캐릭터 목록에서 찾은 이름이 먼저, 없으면 시트에 쓴 이름 (날짜처럼 생긴 건 빼요)
@@ -833,26 +853,43 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     }
     return '';
   }
+  const memoBtns = (go, done) => `<div class="row">${go ? `<button class="btn jua" type="button" data-gacha-go="${go}" style="border:0">캐릭터 보러 가기</button>` : ''}<button class="btn ${go ? 'line ' : ''}jua" type="button" data-gacha-again${go ? '' : ' style="border:0"'}>한 번 더</button>${done ? '<button class="btn line jua" type="button" data-gacha-all>📖 전체 보기</button>' : ''}<button class="small" type="button" data-gacha-close>닫기</button></div>`;
   window.WR.gacha = (which = 'hol') => {
     gWhich = GINFO[which] ? which : 'hol';
-    const x = nextSecret(gWhich), info = GINFO[gWhich];
+    const r = nextSecret(gWhich), x = r && r.x, info = GINFO[gWhich];
     gEl.style.setProperty('--gc', capCols[Math.floor(Math.random() * capCols.length)]);
-    const go = x ? findWork(x) : '';
+    const go = x ? findWork(x) : '', done = r && r.n === r.total;
     const tilt = (Math.random() * 3 - 1.5).toFixed(1);
     gEl.querySelector('.gbox').innerHTML = `<div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div>
       <div class="gres memo" style="--tilt:${tilt}deg"><i class="tape" aria-hidden="true" style="background:${info.tape}"></i>
         <p class="ttl jua">✦ ${info.title} ✦</p>
         ${x ? `${secretName(x) ? `<h3 class="jua">${esc(secretName(x))}</h3>` : ''}<p class="txt">${esc(x.text)}</p>`
             : '<p class="txt">아직 캡슐에 넣은 TMI가 없어요.<br>곧 채워 둘게요!</p>'}
-        <div class="row">${go ? `<button class="btn jua" type="button" data-gacha-go="${go}" style="border:0">캐릭터 보러 가기</button>` : ''}<button class="btn ${go ? 'line ' : ''}jua" type="button" data-gacha-again${go ? '' : ' style="border:0"'}>한 번 더</button><button class="small" type="button" data-gacha-close>닫기</button></div>
+        ${r ? `<p class="prog jua">${r.justDone ? '🎉 캡슐을 전부 열었어요! 이제 전체 보기로 다시 볼 수 있어요' : `${r.n} / ${r.total} 열었어요${done ? '' : ' · 다 열면 전체 보기가 생겨요'}`}</p>` : ''}
+        ${memoBtns(go, done)}
       </div>`;
     gEl.hidden = false; window.WR.paused = true;
     setTimeout(() => { const b = gEl.querySelector('[data-gacha-again]'); if (b) b.focus(); }, 1100);
   };
+  // 전체 보기: 다 연 사람만 (열어 본 쪽지가 전부일 때)
+  function openTmiAll(which) {
+    const all = secretList(which), seen = seenLoad(which), info = GINFO[which];
+    const items = all.map(x => {
+      const nm = secretName(x), go = findWork(x), on = seen.has(tmiKey(x));
+      return `<li class="${on ? '' : 'locked'}">${on ? `${nm ? `<b class="jua">${esc(nm)}</b>` : ''}<p>${esc(x.text)}</p>${go ? `<button class="small" type="button" data-gacha-go="${go}">캐릭터 보러 가기</button>` : ''}` : '<p>🔒 아직 안 연 캡슐이에요</p>'}</li>`;
+    }).join('');
+    gEl.querySelector('.gbox').innerHTML = `<div class="gres memo tmiall" style="--tilt:0deg"><i class="tape" aria-hidden="true" style="background:${info.tape}"></i>
+      <p class="ttl jua">✦ ${info.title} 전체 보기 ✦</p><ul>${items}</ul>
+      <div class="row"><button class="btn jua" type="button" data-gacha-again style="border:0">한 번 더 뽑기</button><button class="small" type="button" data-gacha-close>닫기</button></div></div>`;
+    gEl.hidden = false; window.WR.paused = true;
+    const ul = gEl.querySelector('ul'); if (ul) ul.scrollTop = 0;
+  }
+  window.WR.tmiAll = which => openTmiAll(GINFO[which] ? which : 'hol');
   const gClose = () => { gEl.hidden = true; window.WR.paused = false; };
   gEl.addEventListener('click', e => {
     const go = e.target.closest('[data-gacha-go]');
     if (go) { gClose(); location.hash = go.dataset.gachaGo; return; }
+    if (e.target.closest('[data-gacha-all]')) { openTmiAll(gWhich); return; }
     if (e.target.closest('[data-gacha-again]')) { gEl.hidden = true; window.WR.paused = false; setTimeout(() => (window.WR.spinGacha ? window.WR.spinGacha(gWhich) : window.WR.gacha(gWhich)), 60); return; }
     if (e.target.closest('[data-gacha-close]') || e.target === gEl) gClose();
   });

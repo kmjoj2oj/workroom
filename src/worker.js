@@ -273,7 +273,7 @@ function rowsToSecrets(rows) {
   if (ti < 0) return null;
   let wi = head.findIndex(h => /^(캐릭터(\s*이름)?|이름|제목)$/.test(h));
   if (wi < 0) wi = head.findIndex(h => /캐릭터|이름/.test(h) && !/일|날짜|링크|id/i.test(h)); // '제작일' 같은 칸은 이름으로 안 써요
-  ii = head.findIndex(h => COLS.id.test(h)), hi = head.findIndex(h => COLS.hide.test(h));
+  const ii = head.findIndex(h => COLS.id.test(h)), hi = head.findIndex(h => COLS.hide.test(h));
   const get = (r, i) => (i >= 0 ? String(r[i] || '').trim() : '');
   return rows.slice(1).map(r => ({ who: get(r, wi), id: get(r, ii).toLowerCase().replace(/[^a-z0-9_-]/g, ''), text: get(r, ti).slice(0, 2000), hide: /^(o|y|yes|true|숨김|✓|✔|1)$/i.test(get(r, hi)) }))
     .filter(x => x.text && !x.hide).map(({ hide, ...x }) => x);

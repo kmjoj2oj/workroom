@@ -172,7 +172,6 @@ window.SITE = {
   hidden: [
     { name: '???', id: 'gamun', date: '', memo: '', image: '' },
     { name: '???', id: 'campus', date: '', memo: '', image: '' },
-    { name: '???', id: 'haru', date: '', memo: '', image: '' },
     { name: '???', id: 'baekjinsu', date: '', memo: '', image: '' },
     { name: '???', id: 'menhera', date: '', memo: '', image: '' },
     { name: '???', id: 'raphael', date: '', memo: '', image: '' },

@@ -6,7 +6,7 @@
 <title>3D 작업실</title>
 <meta name="claude:search" content="큰 창문과 책상, 코타츠, 책장이 있는 아늑한 밤의 3D 작업실을 배경으로 한 캐릭터 제작자의 개인 홈페이지 시안. 오리 마스코트가 컴퓨터로 작업하고 작은 강아지 구름이 떠다닌다. 왼쪽 위 메뉴에서 플랫폼별 공개 캐릭터, 액자로 꾸민 미공개 캐릭터 전시, 공개·비밀글을 쓸 수 있는 ASK 게시판을 연다. 포트폴리오, 질문함, 아이소메트릭 방 느낌.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--night:#1d1726;--cream:#fff7ec;--ink:#3f2c22;--soft:#6b5444;--line:#ead7bf;--wood:#8a5a3b;--accent:#a4532f}
 *{box-sizing:border-box;min-width:0}
@@ -154,9 +154,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 #gacha .gres.memo .tape{position:absolute;left:50%;top:-12px;width:90px;height:26px;margin-left:-45px;background:rgba(245,201,106,.75);transform:rotate(-3deg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #gacha .gres.memo .ttl{text-align:center;margin-bottom:4px}
 #gacha .gres.memo h3{font-size:22px;margin:0 0 2px}
-#gacha .gres.memo .txt{font-family:'Gaegu',var(--hand,cursive);font-size:21px;line-height:32px;color:#3f2c22;margin:0;white-space:pre-line;word-break:keep-all;max-height:50vh;overflow:auto}
+#gacha .gres.memo .txt{font-family:'Gowun Dodum',system-ui,sans-serif;font-size:16px;line-height:32px;color:#3f2c22;margin:0;white-space:pre-line;word-break:keep-all;max-height:50vh;overflow:auto}
 #gacha .gres.memo .row{margin-top:18px}
-@keyframes gshowmemo{from{opacity:0;transform:translateY(30px) rotate(0) scale(.85)}to{opacity:1;transform:translateY(0) rotate(var(--tilt)) scale(1)}}
+@keyframes gshowmemo{from{opacity:0;transform:translateY(30px) scale(.85)}to{opacity:1;transform:none}}
 #gacha .gres.memo{animation:gshowmemo .45s 1.05s ease-out forwards}
 #gacha .gres.memo .prog{margin:14px 0 0;text-align:center;font-size:13px;color:#a0826d}
 #gacha .gbox:has(.tmiall){width:min(560px,94vw)}
@@ -164,10 +164,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 #gacha .gres.tmiall ul{list-style:none;margin:8px 0 0;padding:0 6px 0 0;max-height:62vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
 #gacha .gres.tmiall li{background:rgba(255,255,255,.75);border:2px dashed #ecd8bb;border-radius:12px;padding:10px 12px}
 #gacha .gres.tmiall li b{display:block;font-size:17px;color:#5c4334}
-#gacha .gres.tmiall li p{margin:4px 0 0;font-family:'Gaegu',cursive;font-size:19px;line-height:1.45;color:#3f2c22;white-space:pre-line;word-break:keep-all}
+#gacha .gres.tmiall li p{margin:4px 0 0;font-size:15px;line-height:1.6;color:#3f2c22;white-space:pre-line;word-break:keep-all}
 #gacha .gres.tmiall li .small{margin-top:6px}
 #gacha .gres.tmiall li.locked p{color:#b9a491;font-family:inherit;font-size:14px}
-@media (prefers-reduced-motion:reduce){#gacha .gres.memo{animation:none;opacity:1;transform:rotate(var(--tilt))}}
+@media (prefers-reduced-motion:reduce){#gacha .gres.memo{animation:none;opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#gacha .gcap{display:none}#gacha .gres{animation:none;opacity:1;transform:none}}
 .lbdl{position:absolute;top:14px;right:72px;height:48px;border-radius:999px;background:#fff7ec;color:#3f2c22;font-size:15px;display:inline-flex;align-items:center;gap:6px;padding:0 16px;text-decoration:none;font-family:inherit}
 .lbx{position:absolute;top:14px;right:14px;width:48px;height:48px;border-radius:50%;border:0;background:#fff7ec;color:#3f2c22;font-size:20px}
@@ -846,16 +846,18 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   }
   let gWhich = 'hol';
   // 이름: 에셋id 로 캐릭터 목록에서 찾은 이름이 먼저, 없으면 시트에 쓴 이름 (날짜처럼 생긴 건 빼요)
+  // 같은 캐릭터가 여러 플랫폼에 있으면 그 기계 쪽 플랫폼 것을 먼저 써요 (김므엉 = 크랙, 홀와몰 = 나머지)
+  const fOrder = () => platforms.map((p, i) => i).sort((a, b) => ((platforms[a].name === '크랙') !== (gWhich === 'crack')) - ((platforms[b].name === '크랙') !== (gWhich === 'crack')));
   function secretName(x) {
     const key = (x.id || '').toLowerCase();
-    if (key) for (const list of works) for (const w of list) if (w.id === key && w.name) return w.name;
+    if (key) for (const fi of fOrder()) for (const w of works[fi]) if (w.id === key && w.name) return w.name;
     if (key) for (const w of hidden) if (w.id === key && w.name) return w.name;
     const nm = (x.who || '').trim();
     return /^\d{2,4}[-./년\s]+\d{1,2}([-./월\s]+\d{1,2})?/.test(nm) ? '' : nm;
   }
   function findWork(x) {
     const key = (x.id || '').toLowerCase(), nm = (x.who || '').replace(/\s/g, '');
-    for (let fi = 0; fi < works.length; fi++) for (let wi = 0; wi < works[fi].length; wi++) {
+    for (const fi of fOrder()) for (let wi = 0; wi < works[fi].length; wi++) {
       const w = works[fi][wi];
       if ((key && w.id === key) || (!key && nm && (w.name || '').replace(/\s/g, '') === nm)) return `work-${fi + 1}-${wi + 1}`;
     }
@@ -881,6 +883,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   };
   // 전체 보기: 다 연 사람만 (열어 본 쪽지가 전부일 때)
   function openTmiAll(which) {
+    gWhich = which;
     const all = secretList(which), seen = seenLoad(which), info = GINFO[which];
     const items = all.map(x => {
       const nm = secretName(x), go = findWork(x), on = seen.has(tmiKey(x));

@@ -207,14 +207,15 @@ window.SITE = {
     { platform: '유니챗', name: '희준', id: 'kanghuijun', date: '2026.09.27', intro: '싸패 오메가의 4번째 번식용 알파가 되었다.', tags: ['오메가버스', '현대물', '이딴게 순애'], link: 'https://www.univers.chat/character/34458ff4-81c0-46d3-9d4b-4a89a7d5e60e' },
     { platform: '유니챗', name: '히스', id: 'hiseu', date: '2026.09.25', intro: '오만한 황태자의 매맞는 시종이 되었다.', tags: ['일반', '서양풍', '비틀린 순애'], link: 'https://www.univers.chat/character/6daa69cb-b485-4032-95cb-d8af49ec8046' },
   ],
-  // 미공개 캐릭터 (액자 전시실): 그림 + 짧은 메모
+  // 미공개 캐릭터 (액자 전시실): 썸네일 그림 한 장 + 짧은 메모. 누르면 그림만 크게 보여요.
+  //   그림은 public/img/hidden/ 에 넣고 image 에 주소를 적어요. (미공개 캐릭터 에셋 폴더는 올리지 않아요)
   hidden: [
-    { name: '???', id: 'gamun', date: '', memo: '', image: '' },
-    { name: '???', id: 'campus', date: '', memo: '', image: '' },
-    { name: '???', id: 'baekjinsu', date: '', memo: '', image: '' },
-    { name: '???', id: 'menhera', date: '', memo: '', image: '' },
-    { name: '???', id: 'raphael', date: '', memo: '', image: '' },
-    { name: '???', id: 'teacher', date: '', memo: '', image: '' }
+    { name: '???', id: 'gamun', date: '', memo: '', image: 'img/hidden/gamun.webp' },
+    { name: '???', id: 'campus', date: '', memo: '', image: 'img/hidden/campus.webp' },
+    { name: '???', id: 'baekjinsu', date: '', memo: '', image: 'img/hidden/baekjinsu.webp' },
+    { name: '???', id: 'menhera', date: '', memo: '', image: 'img/hidden/menhera.webp' },
+    { name: '???', id: 'raphael', date: '', memo: '', image: 'img/hidden/raphael.webp' },
+    { name: '???', id: 'teacher', date: '', memo: '', image: 'img/hidden/teacher.webp' }
   ],
   // 휴지통 속 캐릭터
   trash: [

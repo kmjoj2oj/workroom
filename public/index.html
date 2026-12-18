@@ -379,7 +379,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     return `<div class="panel">
       <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button>
       <h2 class="jua">미공개 캐릭터</h2><span class="muted">${hidden.length}명</span></div>
-      <div class="frames">${hidden.map((h, i) => `<figure class="frame${h.assets && h.assets.length ? ' go' : ''}"${h.assets && h.assets.length ? ` data-go="hidden-${i + 1}" role="button" tabindex="0" aria-label="${esc(h.name)} 에셋 보기"` : ''} style="margin:0;transform:rotate(${[-1.2, 0.8, -0.4, 1.1][i % 4]}deg)">
+      <div class="frames">${hidden.map((h, i) => `<figure class="frame${safeUrl(h.image) ? ' go' : ''}"${safeUrl(h.image) ? ` data-zoom="${esc(safeUrl(h.image))}" role="button" tabindex="0" aria-label="${esc(h.name)} 그림 크게 보기"` : ''} style="margin:0;transform:rotate(${[-1.2, 0.8, -0.4, 1.1][i % 4]}deg)">
         <div class="wood"><div class="matte">${pic(h.image, tints[i % tints.length], '그림 자리', '4/5').replace('class="ph"', 'class="art ph"')}</div></div>
         <figcaption class="tag"><b class="jua">${esc(h.name)}</b>${esc(h.memo)}</figcaption></figure>`).join('')}</div>
     </div>`;
@@ -893,6 +893,9 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     const ul = gEl.querySelector('ul'); if (ul) ul.scrollTop = 0;
   }
   window.WR.tmiAll = which => openTmiAll(GINFO[which] ? which : 'hol');
+  // 미공개 액자: 누르면 그림만 크게 보여요
+  document.addEventListener('click', e => { const z = e.target.closest('[data-zoom]'); if (z) window.WR.openImage(z.dataset.zoom); });
+  document.addEventListener('keydown', e => { const z = e.target.closest && e.target.closest('[data-zoom]'); if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); window.WR.openImage(z.dataset.zoom); } });
   const gClose = () => { gEl.hidden = true; window.WR.paused = false; };
   gEl.addEventListener('click', e => {
     const go = e.target.closest('[data-gacha-go]');

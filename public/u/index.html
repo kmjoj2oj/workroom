@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>링크 보관함 · 얼레벌레 작업실</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--night:#1d1726;--cream:#fff7ec;--ink:#3f2c22;--soft:#6b5444;--line:#ead7bf;--accent:#a4532f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#3b2c41,#1d1726 70%) fixed;color:var(--ink);font:15px/1.55 'Gowun Dodum',system-ui,sans-serif;padding:24px 16px 60px}
+.jua{font-family:'Jua','Gowun Dodum',sans-serif;font-weight:400}
+main{max-width:1100px;margin:0 auto;background:var(--cream);border-radius:22px;padding:22px 22px 28px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:6px}
+h1{margin:0;font-size:28px}
+.back{color:var(--soft);text-decoration:none;border:2px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
+.help{margin:4px 0 16px;color:var(--soft);font-size:14px}
+.help code{background:#f3e6d3;border-radius:6px;padding:1px 6px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.bar input{flex:1;min-width:180px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;font:inherit;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.chip{border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:4px 12px;font:inherit;font-size:14px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+h2{font-size:20px;margin:22px 0 10px;display:flex;align-items:baseline;gap:8px}
+h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.card{background:#fff;border:2px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card .pic{aspect-ratio:1;background:#f6ecde repeating-conic-gradient(#f1e3cf 0 25%,#f8efe3 0 50%) 0 0/18px 18px;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.card img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.card .meta{padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px}
+.card .name{font-size:13px;word-break:break-all;line-height:1.35}
+.card .size{font-size:12px;color:#9a8474}
+.card button{border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-size:14px;padding:7px 8px;cursor:pointer}
+.card button.done{background:#5b8a4c}
+.empty{color:var(--soft);padding:30px 0;text-align:center}
+#zoom{position:fixed;inset:0;background:rgba(20,14,24,.88);display:flex;align-items:center;justify-content:center;padding:20px;z-index:5;cursor:zoom-out}
+#zoom[hidden]{display:none}
+#zoom img{max-width:100%;max-height:100%;border-radius:8px}
+</style>
+</head>
+<body>
+<main>
+  <header><a class="back" href="/">← 작업실로</a><h1 class="jua">링크 보관함</h1></header>
+  <p class="help">깃허브 <code>public/u/폴더이름/</code>에 그림을 올리면 1~2분 뒤 여기 생겨요. <b>링크 복사</b>를 눌러 크랙 소개글 같은 곳에 붙여 넣으면 돼요. 올릴 때 사진 정보(NAI 프롬프트 등)는 자동으로 지워져요.</p>
+  <div class="bar"><input id="q" type="search" placeholder="파일 이름으로 찾기" aria-label="파일 이름으로 찾기"></div>
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+</main>
+<div id="zoom" hidden><img alt=""></div>
+<script src="list.js"></script>
+<script>
+(() => {
+  const ALL = (window.ULIST || []).map(([path, w, h, bytes]) => {
+    const i = path.lastIndexOf('/');
+    return { path, folder: i < 0 ? '(폴더 없음)' : path.slice(0, i), file: i < 0 ? path : path.slice(i + 1), w, h, bytes };
+  });
+  const url = p => location.origin + '/u/' + p.split('/').map(encodeURIComponent).join('/');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const kb = b => b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
+  const folders = [...new Set(ALL.map(x => x.folder))];
+  let pick = '', q = '';
+  const chips = document.getElementById('chips'), list = document.getElementById('list');
+  function drawChips() {
+    chips.innerHTML = ['', ...folders].map(f => `<button class="chip" type="button" data-f="${esc(f)}" aria-pressed="${f === pick}">${f ? esc(f) : '전체'} <small>${f ? ALL.filter(x => x.folder === f).length : ALL.length}</small></button>`).join('');
+  }
+  function draw() {
+    const rows = ALL.filter(x => (!pick || x.folder === pick) && (!q || (x.path.toLowerCase().includes(q))));
+    if (!ALL.length) { list.innerHTML = '<p class="empty">아직 올린 그림이 없어요. 깃허브 <b>public/u/</b> 안에 폴더를 만들고 그림을 올려 보세요.</p>'; return; }
+    if (!rows.length) { list.innerHTML = '<p class="empty">찾는 그림이 없어요.</p>'; return; }
+    const by = {};
+    rows.forEach(x => (by[x.folder] = by[x.folder] || []).push(x));
+    list.innerHTML = Object.keys(by).map(f => `<h2 class="jua">${esc(f)} <small>${by[f].length}장</small></h2><div class="grid">${by[f].map(x => `
+      <div class="card"><div class="pic" data-zoom="${esc(url(x.path))}"><img loading="lazy" src="${esc(url(x.path))}" alt="${esc(x.file)}"></div>
+        <div class="meta"><span class="name">${esc(x.file)}</span><span class="size">${x.w}×${x.h} · ${kb(x.bytes)}</span>
+        <button type="button" data-copy="${esc(url(x.path))}">링크 복사</button></div></div>`).join('')}</div>`).join('');
+  }
+  chips.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; pick = b.dataset.f; drawChips(); draw(); });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
+  const zoom = document.getElementById('zoom');
+  list.addEventListener('click', e => {
+    const c = e.target.closest('[data-copy]');
+    if (c) {
+      const t = c.dataset.copy, ok = () => { c.textContent = '복사했어요!'; c.classList.add('done'); setTimeout(() => { c.textContent = '링크 복사'; c.classList.remove('done'); }, 1400); };
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, () => prompt('이 링크를 복사하세요', t)); else prompt('이 링크를 복사하세요', t);
+      return;
+    }
+    const z = e.target.closest('[data-zoom]');
+    if (z) { zoom.querySelector('img').src = z.dataset.zoom; zoom.hidden = false; }
+  });
+  zoom.addEventListener('click', () => { zoom.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') zoom.hidden = true; });
+  drawChips(); draw();
+})();
+</script>
+</body>
+</html>

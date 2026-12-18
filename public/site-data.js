@@ -30,7 +30,7 @@ window.SITE = {
     'img/frame2.webp',   // 작은 액자 (위)
     'img/frame3.webp',   // 작은 액자 (아래)
     // 4~7: 미공개 마네킹 위 벽 (왼쪽부터 큰 액자, 위 작은 것, 아래 가로, 맨 끝 세로)
-    'img/c/hiseu/sfw/001.webp',
+    'img/우겸_홈페이지용.png',
     'img/c/ken/sfw/001.webp',
     'img/c/heoeunseong/sfw/001.webp',
     'img/c/kylos/sfw/001.webp',

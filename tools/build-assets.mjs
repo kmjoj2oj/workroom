@@ -104,3 +104,37 @@ for (const id of fs.existsSync(BASE) ? fs.readdirSync(BASE).sort() : []) {
 }
 fs.writeFileSync(OUT, '// 자동 생성 파일이에요 (tools/build-assets.mjs). 직접 고치지 않아도 돼요.\nwindow.ASSETS = ' + JSON.stringify(data) + ';\n');
 console.log(`에셋 목록: 캐릭터 ${Object.keys(data).length}명 · 새로 변환 ${made}장 · 그대로 ${kept}장 · 원본 정리 ${removed}장`);
+
+// ----- 링크용 그림 보관함: public/u/<폴더>/<그림> -----
+// 크랙 소개글처럼 그림 주소가 필요할 때 쓰는 곳이에요.
+// 형식(png·jpg·webp·gif)과 크기는 그대로 두고, 사진 정보(NAI 프롬프트·EXIF·위치)만 지워요.
+// 목록은 public/u/list.js 에 써요 → https://사이트주소/u/ 에서 링크를 복사할 수 있어요.
+{
+  const UDIR = path.join(ROOT, 'public/u'), list = [];
+  let cleaned = 0;
+  const walk = async (dir, rel) => {
+    for (const f of fs.readdirSync(dir).sort((a, b) => a.localeCompare(b, 'ko'))) {
+      const p = path.join(dir, f), r = rel ? rel + '/' + f : f;
+      if (f.startsWith('.')) continue;
+      if (fs.statSync(p).isDirectory()) { await walk(p, r); continue; }
+      const ext = path.extname(f).toLowerCase();
+      if (!['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) continue;
+      try {
+        let buf = fs.readFileSync(p);
+        if (ext !== '.gif') {
+          // 같은 형식으로 다시 저장하면 사진 정보가 빠져요 (sharp 는 기본으로 메타데이터를 안 남겨요)
+          let img = sharp(buf).rotate();
+          img = ext === '.png' ? img.png({ compressionLevel: 9, adaptiveFiltering: true })
+            : ext === '.webp' ? img.webp({ quality: 92, effort: 4 })
+            : img.jpeg({ quality: 93, mozjpeg: true });
+          buf = await img.toBuffer(); fs.writeFileSync(p, buf); cleaned++;
+        }
+        const m = await sharp(buf, { animated: ext === '.gif' }).metadata();
+        list.push([r, m.width, m.pageHeight || m.height, buf.length]);
+      } catch (e) { console.warn('[build-assets] 링크 보관함: 읽을 수 없는 그림이라 건너뜀:', r); }
+    }
+  };
+  if (fs.existsSync(UDIR)) await walk(UDIR, '');
+  if (fs.existsSync(UDIR)) fs.writeFileSync(path.join(UDIR, 'list.js'), '// 자동 생성 파일이에요 (tools/build-assets.mjs).\nwindow.ULIST = ' + JSON.stringify(list) + ';\n');
+  console.log(`링크 보관함: 그림 ${list.length}장 · 사진 정보 지움 ${cleaned}장`);
+}

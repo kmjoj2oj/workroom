@@ -1494,7 +1494,9 @@ NEW_FRAMES.forEach((f, i) => {
   box(w + 0.02, h + 0.02, 0.02, 0xf3e6d3, 0, 0, 0.025, g);
   frameSpots.push({ group: g, size: [w, h] });
 });
-((window.SITE && window.SITE.frames) || []).forEach((src, i) => {
+// 'img/이름.png' 처럼 적어도 배포할 때 webp 로 바뀌니까 .webp 로 읽어요
+const imgFix = s => (typeof s === 'string' && /^img\/.*\.(png|jpe?g)$/i.test(s) ? s.replace(/\.(png|jpe?g)$/i, '.webp') : s);
+((window.SITE && window.SITE.frames) || []).map(imgFix).forEach((src, i) => {
   const spot = frameSpots[i];
   if (!spot || typeof src !== 'string' || !/^(img\/|https:\/\/)[^"'<>]+$/.test(src)) return;
   new THREE.TextureLoader().load(src, t => {
@@ -1518,7 +1520,7 @@ const FRAME_QUADS = {
   shelf_B_large_decorated: [[-0.587, 0.597, 0.235], [-0.327, 0.597, 0.192], [-0.567, 0.254, 0.358], [-0.306, 0.254, 0.315]],
   cabinet_medium_decorated: [[-0.808, 1.347, -0.098], [-0.355, 1.347, -0.208], [-0.791, 1.155, -0.03], [-0.339, 1.155, -0.14]]
 };
-const shelfPics = (window.SITE && window.SITE.shelfFrames) || [];
+const shelfPics = ((window.SITE && window.SITE.shelfFrames) || []).map(imgFix);
 const quadSrc = { shelf_B_large_decorated: shelfPics[0], cabinet_medium_decorated: shelfPics[1] };
 function addQuadPicture(model, name) {
   const src = quadSrc[name], q = FRAME_QUADS[name];

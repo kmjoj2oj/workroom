@@ -57,6 +57,24 @@ async function handle(dir, file, taken) {
   return [out, big.info.width, big.info.height];
 }
 
+// public/img 바로 아래 그림(액자용 등)도 webp 로 바꾸고 메타데이터를 지워요. 'img/이름.png' 로 적어도 화면에서 .webp 로 바꿔 읽어요
+{
+  const dir = path.join(ROOT, 'public/img');
+  const IMG_ROOT = /\.(png|jpe?g|webp)$/i;
+  if (fs.existsSync(dir)) for (const file of fs.readdirSync(dir).sort()) {
+    const src = path.join(dir, file);
+    if (!IMG_ROOT.test(file) || !fs.statSync(src).isFile()) continue;
+    const buf = fs.readFileSync(src), isWebp = /\.webp$/i.test(file);
+    if (isWebp && !webpHasMeta(buf)) { const m = await sharp(buf).metadata(); if (Math.max(m.width, m.height) <= 1600) continue; }
+    const out = path.join(dir, path.parse(file).name + '.webp');
+    if (!isWebp && fs.existsSync(out)) { console.warn('[build-assets] 같은 이름의 webp 가 이미 있어서 건너뜀:', file); continue; }
+    const o = await sharp(buf, { animated: false }).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer();
+    fs.writeFileSync(out, o);
+    if (!isWebp) { fs.unlinkSync(src); removed++; }
+    made++;
+  }
+}
+
 const data = {};
 for (const id of fs.existsSync(BASE) ? fs.readdirSync(BASE).sort() : []) {
   const cdir = path.join(BASE, id);

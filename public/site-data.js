@@ -35,13 +35,13 @@ window.SITE = {
     'img/재하_홈페이지용.png',
     'img/건우_홈페이지용.png',
     // 8~9: 시계 오른쪽 (세로, 가로)
-    'img/c/derik/sfw/001.webp',
-    'img/c/lef/sfw/001.webp'
+    'img/강호_홈페이지용.png',
+    'img/빌턴_홈페이지용.png'
   ],
   // 오른쪽 가구 위 액자 그림: [벽 선반 위 세운 액자, 서랍장 위 액자]
   shelfFrames: [
-    'img/frame4.webp',
-    'img/frame5.webp'
+    'img/희준_홈페이지용.png',
+    'img/휘_홈페이지용.png'
   ],
   // wip: 폴더 맨 위 '지금 작업 중' 배너. name 을 비우면 배너가 안 나와요.
   //   memo: 한두 줄 소개, date: 공개 예정일, image: 그림 주소, id: 캐릭터 id 를 적으면 그 캐릭터 그림을 쓰고 누르면 그 화면으로 가요
@@ -170,15 +170,13 @@ window.SITE = {
   ],
   // 미공개 캐릭터 (액자 전시실): 그림 + 짧은 메모
   hidden: [
-    { name: '가문의 막내', id: 'gamun', date: '', memo: '', image: '' },
-    { name: '웬수와 아기와 나', id: 'wensu', date: '', memo: '', image: '' },
-    { name: '이안', id: 'ian', date: '', memo: '', image: '' },
-    { name: '캠퍼스', id: 'campus', date: '', memo: '', image: '' },
-    { name: '하루', id: 'haru', date: '', memo: '', image: '' },
-    { name: '백진수', id: 'baekjinsu', date: '', memo: '', image: '' },
-    { name: '멘헤라', id: 'menhera', date: '', memo: '', image: '' },
-    { name: '라파엘', id: 'raphael', date: '', memo: '', image: '' },
-    { name: '선생님', id: 'teacher', date: '', memo: '', image: '' }
+    { name: '???', id: 'gamun', date: '', memo: '', image: '' },
+    { name: '???', id: 'campus', date: '', memo: '', image: '' },
+    { name: '???', id: 'haru', date: '', memo: '', image: '' },
+    { name: '???', id: 'baekjinsu', date: '', memo: '', image: '' },
+    { name: '???', id: 'menhera', date: '', memo: '', image: '' },
+    { name: '???', id: 'raphael', date: '', memo: '', image: '' },
+    { name: '???', id: 'teacher', date: '', memo: '', image: '' }
   ],
   // 휴지통 속 캐릭터
   trash: [

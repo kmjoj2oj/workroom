@@ -19,6 +19,7 @@ window.SITE = {
   // 폴더 대표 그림 (노션 갤러리 썸네일과 같은 그림). 에셋id: 'sfw/파일' 또는 'event/파일'
   //   시트의 '대표' 칸에 적으면 그게 먼저예요.
   covers: {
+    'luka': 'sfw/041.webp',
     'chayujeong': 'sfw/000.webp',
     'honeypot': 'sfw/000.webp',
     'hanjin': 'sfw/000.webp',

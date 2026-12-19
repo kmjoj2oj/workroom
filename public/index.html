@@ -280,14 +280,20 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     c.groups = CATS.map(([k, label]) => {
       const base = 'img/c/' + c.id + '/' + k + '/';
       const items = (a[k] || []).map(([f, l, w, h]) => ({ full: base + f, thumb: base + 't/' + f, label: l, w, h }));
+      // 가로 그림이 위, 정사각형, 세로 그림이 아래로 모이게 (같은 모양끼리는 원래 순서)
+      const shape = it => (!it.w || !it.h ? 1 : it.w > it.h * 1.05 ? 0 : it.h > it.w * 1.05 ? 2 : 1);
+      items.forEach((it, i) => { it._i = i; });
+      items.sort((x, y) => shape(x) - shape(y) || x._i - y._i);
       if (k === 'sfw') (c.extra || []).filter(Boolean).forEach(u => items.push({ full: u, thumb: u, label: 'SFW' }));
       return { key: k, name: label, items };
     });
-    c.assets = c.groups.flatMap(g => g.items);
+    { const shape = it => (!it.w || !it.h ? 1 : it.w > it.h * 1.05 ? 0 : it.h > it.w * 1.05 ? 2 : 1);
+      c.assets = c.groups.flatMap(g => g.items).map((it, i) => [it, i]).sort((x, y) => shape(x[0]) - shape(y[0]) || x[1] - y[1]).map(x => x[0]); }
     if (!c.cover && c.id && SITE.covers) c.cover = SITE.covers[c.id];
     if (!c.image && c.assets.length) {
       const hit = c.cover && c.assets.find(it => it.full.endsWith('/' + c.cover));
-      c.image = (hit || c.assets[0]).thumb;
+      const orig0 = c.groups.map(g => g.items.find(it => it._i === 0)).find(Boolean); // 정렬 전 첫 그림 (보통 001)
+      c.image = (hit || orig0 || c.assets[0]).thumb;
     }
   });
   let cols = 0; try { cols = +localStorage.getItem('wr-cols') || 0; } catch (e) {}

@@ -250,7 +250,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       for (const r of rows) {
         const o = (r.id && old[r.id]) || {};
         list.push({ platform: p.name, name: r.name, id: r.id || undefined, date: r.date, intro: r.intro, link: r.link,
-          tags: r.tags || o.tags || [], postype: r.postype, cover: r.cover || o.cover, image: o.image, extra: o.extra });
+          tags: r.tags || o.tags || [], postype: r.postype, cover: r.cover || (SITE.covers || {})[r.id] || o.cover, image: o.image, extra: o.extra });
       }
     }
     SITE.characters = list;
@@ -279,6 +279,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       return { key: k, name: label, items };
     });
     c.assets = c.groups.flatMap(g => g.items);
+    if (!c.cover && c.id && SITE.covers) c.cover = SITE.covers[c.id];
     if (!c.image && c.assets.length) {
       const hit = c.cover && c.assets.find(it => it.full.endsWith('/' + c.cover));
       c.image = (hit || c.assets[0]).thumb;

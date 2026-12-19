@@ -250,6 +250,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       const seenId = new Set(); // 같은 플랫폼에 같은 에셋id 가 두 줄이면 먼저 공개한 줄만 써요
       const sortedRows = rows.slice().sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
       for (let r of sortedRows) {
+        if (!r.id && SITE.idsByName && SITE.idsByName[r.name]) r = { ...r, id: SITE.idsByName[r.name] };
         if (r.id) { if (seenId.has(r.id)) continue; seenId.add(r.id); }
         if (r.id && SITE.names && SITE.names[r.id]) r = { ...r, name: SITE.names[r.id] };
         const o = (r.id && old[r.id]) || {};

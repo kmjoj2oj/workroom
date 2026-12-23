@@ -128,6 +128,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 #lightbox[hidden]{display:none}
 #lightbox .lbpath{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);border:0;border-radius:999px;background:rgba(255,247,236,.92);color:#5c4334;font:13px/1.2 ui-monospace,Menlo,Consolas,monospace;padding:7px 14px;cursor:pointer;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 #lightbox .lbpath[hidden]{display:none}
+#lightbox .lbadm{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:rgba(255,247,236,.95);border-radius:16px;padding:8px 12px;max-width:92vw;font-size:13px;color:#5c4334}
+#lightbox .lbadm[hidden]{display:none}
 #lightbox img{max-width:min(92vw,900px);max-height:86vh;border-radius:14px;box-shadow:0 0 0 8px #fff7ec,0 20px 50px rgba(0,0,0,.5);cursor:default}
 #gacha{position:fixed;inset:0;z-index:60;background:rgba(30,18,12,.55);display:flex;align-items:center;justify-content:center;padding:20px}
 #gacha[hidden]{display:none}
@@ -235,7 +237,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 </style>
 <section id="sheet" aria-live="polite"></section>
 <div id="gacha" role="dialog" aria-modal="true" aria-label="TMI 뽑기" hidden><div class="gbox"><div class="gcap" aria-hidden="true"><i class="top"></i><i class="bot"></i></div><div class="gres"></div></div></div>
-<div id="lightbox" role="dialog" aria-modal="true" aria-label="그림 크게 보기" hidden><a class="lbdl jua" href="#" download>⬇ 저장</a><button type="button" class="lbpath" hidden></button><button type="button" class="lbx" aria-label="닫기">✕</button><img alt="액자 그림"></div>
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="그림 크게 보기" hidden><a class="lbdl jua" href="#" download>⬇ 저장</a><button type="button" class="lbpath" hidden></button><button type="button" class="lbx" aria-label="닫기">✕</button><img alt="액자 그림"><div class="lbadm" hidden><button type="button" class="btn jua" data-lbup style="border:0">📤 이 액자 그림 바꾸기</button><span class="lbmsg"></span><input type="file" accept="image/png,image/jpeg,image/webp" hidden></div></div>
 
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -325,7 +327,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   const trash = SITE.trash.map(t => Object.assign({tags: ['휴지통'], intro: t.memo}, t));
   const hiddenW = SITE.hidden.map(t => Object.assign({tags: ['미공개'], intro: t.memo}, t));
   const hidden = SITE.hidden;
-  const safeUrl = u => (typeof u === 'string' && /^(https:\/\/|\/|models\/|img\/)/.test(u)) ? u : '';
+  const safeUrl = u => (typeof u === 'string' && /^(https:\/\/|\/|models\/|img\/|blob:)/.test(u)) ? u : '';
   const pic = (u, bg, label, ratio) => safeUrl(u) ? `<img class="ph" src="${esc(safeUrl(u))}" alt="${esc(label)}" loading="lazy" style="aspect-ratio:${ratio};object-fit:cover">` : `<div class="ph" style="aspect-ratio:${ratio};background:${bg};display:grid;place-items:center">${esc(label)}</div>`;
   window.WR = { platforms };
   document.querySelector('.sign h1').textContent = SITE.title;
@@ -400,10 +402,11 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   function hiddenView() {
     return `<div class="panel">
       <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button>
-      <h2 class="jua">미공개 캐릭터</h2><span class="muted">${hidden.length}명</span></div>
+      <h2 class="jua">미공개 캐릭터</h2><span class="muted">${hidden.length}명</span>${ADM.on ? '<span class="muted" style="font-size:13px">🔓 관리 중</span>' : '<button class="small" type="button" data-admlogin title="관리자">🔑</button>'}</div>
       <div class="frames">${hidden.map((h, i) => `<figure class="frame${safeUrl(h.image) ? ' go' : ''}"${safeUrl(h.image) ? ` data-zoom="${esc(safeUrl(h.image))}" role="button" tabindex="0" aria-label="${esc(h.name)} 그림 크게 보기"` : ''} style="margin:0;transform:rotate(${[-1.2, 0.8, -0.4, 1.1][i % 4]}deg)">
         <div class="wood"><div class="matte">${pic(h.image, tints[i % tints.length], '그림 자리', '4/5').replace('class="ph"', 'class="art ph"')}</div></div>
-        <figcaption class="tag"><b class="jua">${esc(h.name)}</b>${esc(h.memo)}</figcaption></figure>`).join('')}</div>
+        <figcaption class="tag"><b class="jua">${esc(h.name)}</b>${esc(h.memo)}${ADM.on && h.id ? `<br><button class="small" type="button" data-hidup="${esc(h.id)}" style="margin-top:6px">📤 사진 바꾸기</button>` : ''}</figcaption></figure>`).join('')}</div>
+      ${ADM.on ? '<p class="muted" id="admmsg" style="margin:0"></p><input type="file" id="hidfile" accept="image/png,image/jpeg,image/webp" hidden>' : ''}
     </div>`;
   }
 
@@ -477,12 +480,12 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       return true;
     } catch (e) { if (!silent) alert('서버에 연결하지 못했어요.'); return false; }
   }
-  admCheck(true).then(ok => { if (ok && /^#?(work|hidden)-/.test(location.hash.slice(1))) route(); });
+  admCheck(true).then(ok => { if (ok && /^(work-|hidden)/.test(location.hash.slice(1))) route(); });
   const assetPath = it => { const m = it && typeof it === 'object' && !it.pending && String(it.full || '').match(/^img\/c\/([a-z0-9_-]+)\/(sfw|event|side)\/([^/?#]+)$/i); return m ? { id: m[1], cat: m[2], file: m[3] } : null; };
   function admOps(it) {
     const a = assetPath(it); if (!a) return '';
     const opts = [['sfw', 'SFW'], ['event', '이벤트'], ['side', '주변인물']].map(([k, n]) => `<option value="${k}"${k === a.cat ? ' selected' : ''}>${k === a.cat ? '📂 ' : '→ '}${n}</option>`).join('');
-    return `<div class="aops"><button type="button" data-acover="${esc(it.full)}" title="대표 그림으로">⭐ 대표</button><select data-amove="${esc(it.full)}" aria-label="분류 옮기기">${opts}</select><button type="button" data-adel="${esc(it.full)}" title="지우기">🗑</button></div>`;
+    return `<div class="aops"><button type="button" data-acover="${esc(it.full)}" title="대표 그림으로">⭐ 대표</button><select data-amove="${esc(it.full)}" aria-label="분류 옮기기">${opts}</select><button type="button" data-aframe="${esc(it.full)}" title="액자에 걸기">🖼</button><button type="button" data-adel="${esc(it.full)}" title="지우기">🗑</button></div>`;
   }
   function tiles(list, from, to) {
     let h = '';
@@ -750,6 +753,19 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   sheet.addEventListener('change', e => {
     const sel = e.target.closest('[data-amove]'); if (sel && ADM.on) { admAct('move', sel.dataset.amove, sel.value); return; }
     if (e.target.id === 'aupfile') { admUpload([...e.target.files]); e.target.value = ''; }
+    if (e.target.id === 'hidfile' && e.target.files[0]) {
+      const f = e.target.files[0], id = e.target.dataset.id; e.target.value = '';
+      (async () => {
+        // 미공개는 썸네일 한 장이라 작게(긴 변 900px) webp 로 바꿔서 올려요
+        const bm = await createImageBitmap(f), k = Math.min(1, 900 / Math.max(bm.width, bm.height)), cv = document.createElement('canvas');
+        cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
+        const blob = await new Promise(ok => cv.toBlob(ok, 'image/webp', 0.85));
+        const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+        if (!await admCommit({ msg: `미공개 ${id} 썸네일`, add: [{ path: `public/img/hidden/${id}.webp`, b64 }], hiddenImage: { id, image: `img/hidden/${id}.webp` } }, '✅ 사진을 바꿨어요. 1~2분 뒤 사이트에 반영돼요.')) return;
+        const h = hidden.find(x => x.id === id); if (h) h.image = URL.createObjectURL(blob);
+        const y = sheet.scrollTop; route(); sheet.scrollTop = y; admSay(ADM.msg);
+      })();
+    }
   });
   ['dragover', 'drop'].forEach(t => sheet.addEventListener(t, e => {
     const bar = e.target.closest && e.target.closest('#assets'); if (!ADM.on || !bar || !document.getElementById('admbar')) return;
@@ -781,10 +797,23 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       const pw = prompt('관리자 비밀번호 (ASK 관리자와 같아요)'); if (!pw) return;
       ADM.pw = pw.trim(); if (await admCheck(false)) route(); return;
     }
+    const hu = e.target.closest('[data-hidup]');
+    if (hu && ADM.on) { e.stopPropagation(); const f = document.getElementById('hidfile'); if (f) { f.dataset.id = hu.dataset.hidup; f.click(); } return; }
     if (e.target.closest('[data-aup]')) { const f = document.getElementById('aupfile'); if (f) f.click(); return; }
     const ad = e.target.closest('[data-adel], [data-acover]');
     if (ad && ADM.on) { e.stopPropagation(); admAct(ad.dataset.adel ? 'del' : 'cover', ad.dataset.adel || ad.dataset.acover); return; }
     if (e.target.closest('[data-amove]')) { e.stopPropagation(); return; }
+    const af = e.target.closest('[data-aframe]');
+    if (af && ADM.on) {
+      e.stopPropagation();
+      const nW = ((window.SITE && SITE.frames) || []).length;
+      const ans = (prompt(`어느 액자에 걸까요? 번호를 적어 주세요.\n1~3: 창문 왼쪽 · 4~7: 미공개 마네킹 위 · 8~9: 시계 오른쪽\n10: 오른쪽 벽 선반 · 11: 서랍장 위`) || '').trim();
+      const k = parseInt(ans, 10); if (!k) return;
+      const slot = k <= 9 ? { list: 'frames', i: k - 1 } : k <= 11 ? { list: 'shelfFrames', i: k - 10 } : null;
+      if (!slot) { admSay('1~11 사이 번호를 적어 주세요.', true); return; }
+      admCommit({ msg: `액자 ${k}번에 ${af.dataset.aframe.split('/').slice(2).join('/')}`, setFrame: { ...slot, value: af.dataset.aframe } }, `🖼 ${k}번 액자에 걸었어요. 1~2분 뒤 새로고침하면 보여요.`);
+      return;
+    }
     const zb = e.target.closest('[data-zipall]');
     if (zb) { zipAll(zb); return; }
     const z = e.target.closest('[data-full]');
@@ -990,6 +1019,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         <p class="ttl jua">✦ ${info.title} ✦</p>
         ${x ? `${secretName(x) ? `<h3 class="jua">${esc(secretName(x))}</h3>` : ''}<p class="txt">${esc(x.text)}</p>`
             : '<p class="txt">아직 캡슐에 넣은 TMI가 없어요.<br>곧 채워 둘게요!</p>'}
+        ${ADM.on && SITE.sheet ? `<p style="margin:8px 0 0;text-align:center"><a class="small" href="${esc(SITE.sheet)}" target="_blank" rel="noopener">✏️ TMI는 시트에서 고쳐요 (${esc(info.title)} 탭)</a></p>` : ''}
         ${r ? `<p class="prog jua">${r.justDone ? '🎉 캡슐을 전부 열었어요! 이제 전체 보기로 다시 볼 수 있어요' : `${r.n} / ${r.total} 열었어요${done ? '' : ' · 다 열면 전체 보기가 생겨요'}`}</p>` : ''}
         ${memoBtns(go, done)}
       </div>`;
@@ -1025,6 +1055,8 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   addEventListener('keydown', e => { if (e.key === 'Escape' && !gEl.hidden) gClose(); });
   window.WR.openImage = (src, thumb) => {
     lb._openedAt = performance.now();
+    { const slot = window.WR.frameSlot, adm = lb.querySelector('.lbadm'); window.WR.frameSlot = null; lb._slot = slot || null;
+      adm.hidden = !(slot && ADM.on); adm.querySelector('.lbmsg').textContent = slot ? (slot.list === 'frames' ? `벽 액자 ${slot.i + 1}번` : slot.i ? '서랍장 위 액자' : '선반 액자') + ' · 캐릭터 에셋에서 고르려면 캐릭터 화면의 🖼 버튼' : ''; }
     if (!safeUrl(src)) return;
     const t = ++lbTicket, old = lb.querySelector('img'), img = document.createElement('img');
     img.alt = old ? old.alt : '그림';
@@ -1046,6 +1078,20 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     lb.hidden = false; window.WR.paused = true; lb.querySelector('.lbx').focus();
   };
   lb.querySelector('.lbdl').addEventListener('click', e => e.stopPropagation());
+  { const adm = lb.querySelector('.lbadm'), fin = adm.querySelector('input'), msg = adm.querySelector('.lbmsg');
+    adm.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-lbup]')) fin.click(); });
+    fin.addEventListener('change', async () => {
+      const f = fin.files[0], slot = lb._slot; fin.value = ''; if (!f || !slot) return;
+      const ext = (f.name.match(/\.(png|jpe?g|webp)$/i) || [, 'png'])[1].toLowerCase(), name = `frame-${slot.list === 'frames' ? 'wall' : 'shelf'}-${slot.i + 1}-${Date.now().toString(36)}.${ext}`;
+      const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); });
+      msg.textContent = '바꾸는 중…';
+      try {
+        const r = await admApi('admin/commit', { msg: `액자 ${slot.list} ${slot.i + 1} 그림 바꿈`, add: [{ path: 'public/img/' + name, b64 }], setFrame: { list: slot.list, i: slot.i, value: 'img/' + name } }), j = await r.json().catch(() => ({}));
+        msg.textContent = r.ok ? '✅ 바꿨어요! 1~2분 뒤 새로고침하면 액자에 걸려 있어요.' : '❌ ' + (j.error || '바꾸지 못했어요.');
+        if (r.ok) { const im = lb.querySelector('img'); im.removeAttribute('srcset'); im.src = URL.createObjectURL(f); }
+      } catch (e) { msg.textContent = '❌ 서버에 연결하지 못했어요.'; }
+    });
+  }
   lb.querySelector('.lbpath').addEventListener('click', e => {
     e.stopPropagation(); const pb = e.currentTarget, path = pb.dataset.path;
     const done = ok => { pb.textContent = ok ? '✅ 복사했어요 · ' + path : path; setTimeout(() => { if (pb.dataset.path === path) pb.textContent = '📋 ' + path; }, 1500); };
@@ -1638,12 +1684,12 @@ const imgFix = s => (typeof s === 'string' && /^img\/.*\.(png|jpe?g)$/i.test(s) 
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.15 }));
     if (spot.group) { pic.position.set(0, 0, 0.04); spot.group.add(pic); }
     else { pic.position.set(...spot.pos); pic.rotation.y = Math.PI / 2; scene.add(pic); }
-    makeClickablePic(pic, src);
+    makeClickablePic(pic, src, { list: 'frames', i });
   });
 });
 const clickPics = [];
-function makeClickablePic(mesh, src) {
-  mesh.userData = { kind: 'frame', src };
+function makeClickablePic(mesh, src, slot) {
+  mesh.userData = { kind: 'frame', src, slot };
   clickPics.push(mesh);
   if (typeof pickables !== 'undefined') { pickables.push(mesh); }
 }
@@ -1673,7 +1719,7 @@ function addQuadPicture(model, name) {
     g.setIndex([0, 2, 1, 1, 2, 3]); g.computeVertexNormals();
     const pic = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.15, side: THREE.DoubleSide }));
     model.add(pic);
-    makeClickablePic(pic, src);
+    makeClickablePic(pic, src, { list: 'shelfFrames', i: name === 'shelf_B_large_decorated' ? 0 : 1 });
     const cx = (tl.x + br.x) / 2, cy = Math.max(tl.y, tr.y) + 0.14, cz = (tl.z + br.z) / 2;
   });
 }
@@ -2106,7 +2152,7 @@ canvas.addEventListener('pointerup', e => {
   const o = pick(e); if (!o) return;
   const k = o.userData.kind;
   if (k === 'hidden') { binHop = 0.6; setTimeout(() => { location.hash = 'hidden'; }, 450); }
-  if (k === 'frame') { WR.openImage(o.userData.src); }
+  if (k === 'frame') { WR.frameSlot = o.userData.slot; WR.openImage(o.userData.src); }
   if (k === 'gacha') { window.WR.spinGacha(o.userData.which); }
   if (k === 'note') { flag.rotation.z = -1.2; setTimeout(() => WR.openAsk(), 350); }
   if (k === 'pc') { o.scale.setScalar(1.06); setTimeout(() => o.scale.setScalar(1), 180); setTimeout(() => WR.openPC(o.userData.id), 250); }

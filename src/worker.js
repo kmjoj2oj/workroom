@@ -410,7 +410,9 @@ async function uAdmin(request, env, url) {
 
 // ----- 작업실 관리자: 캐릭터 에셋 올리기 · 지우기 · 분류 옮기기 · 대표 그림 (커밋 하나로) -----
 const C_PATH = /^public\/img\/c\/[a-z0-9_-]{1,40}\/(sfw|event|side)\/[^/<>:"|?*\\]{1,120}\.(png|jpe?g|webp|gif)$/i;
-const okAdminPath = p => typeof p === 'string' && !p.includes('..') && !/\/\./.test(p) && (C_PATH.test(p) || /^public\/u\/[^<>:"|?*\\]{1,400}\.(png|jpe?g|webp|gif)$/i.test(p));
+const okAdminPath = p => typeof p === 'string' && !p.includes('..') && !/\/\./.test(p) && (C_PATH.test(p) || /^public\/u\/[^<>:"|?*\\]{1,400}\.(png|jpe?g|webp|gif)$/i.test(p)
+  || /^public\/img\/hidden\/[a-z0-9_-]{1,40}\.webp$/.test(p) || /^public\/img\/frame-[a-z0-9_-]{1,60}\.(png|jpe?g|webp)$/.test(p));
+const okImgRef = v => typeof v === 'string' && /^img\/[^'"\\\n<>]{1,200}$/.test(v) && !v.includes('..');
 async function adminCommit(request, env) {
   const st = adminState(request, env);
   if (st !== 'ok') return json({ error: st === 'unset' ? '관리자 비밀번호가 아직 설정되지 않았어요.' : '관리자 비밀번호가 맞지 않아요.' }, 401);
@@ -422,6 +424,10 @@ async function adminCommit(request, env) {
   for (const d of del) if (!okAdminPath(d)) return json({ error: '지울 수 없는 경로예요: ' + d }, 400);
   for (const m of move) if (!Array.isArray(m) || !okAdminPath(m[0]) || !okAdminPath(m[1])) return json({ error: '옮길 수 없는 경로예요.' }, 400);
   const cover = b.cover && /^[a-z0-9_-]{1,40}$/.test(b.cover.id) && /^(sfw|event|side)\/[^'\\/\n]{1,120}$/.test(b.cover.file) ? b.cover : null;
+  // 액자 (site-data.js frames / shelfFrames 의 i 번째) · 미공개 썸네일 (hidden 의 id 줄 image)
+  const setFrame = b.setFrame && ['frames', 'shelfFrames'].includes(b.setFrame.list) && Number.isInteger(b.setFrame.i) && b.setFrame.i >= 0 && b.setFrame.i < 30 && okImgRef(b.setFrame.value) ? b.setFrame : null;
+  if (b.setFrame && !setFrame) return json({ error: '액자 그림 주소가 올바르지 않아요.' }, 400);
+  const hiddenImg = b.hiddenImage && /^[a-z0-9_-]{1,40}$/.test(b.hiddenImage.id) && okImgRef(b.hiddenImage.image) ? b.hiddenImage : null;
   const repo = env.GITHUB_REPO || 'kmjoj2oj/workroom', H = { authorization: 'Bearer ' + env.GITHUB_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'workroom-admin', 'x-github-api-version': '2022-11-28', 'content-type': 'application/json' };
   const g = async (m, path, body) => { const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, { method: m, headers: H, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => ({})) }; };
   const ref = await g('GET', 'git/ref/heads/main');
@@ -455,15 +461,38 @@ async function adminCommit(request, env) {
     if (bl.status >= 300) return json({ error: '깃허브에 올리지 못했어요 (' + bl.status + ').' }, 502);
     entries.push({ path: a.path, mode: '100644', type: 'blob', sha: bl.data.sha });
   }
-  if (cover) {
+  if (cover || setFrame || hiddenImg) {
     const sd = byPath.get('public/site-data.js'), blob = sd && await g('GET', 'git/blobs/' + sd.sha);
     if (!blob || blob.status !== 200) return json({ error: 'site-data.js 를 읽지 못했어요.' }, 502);
     let text = new TextDecoder().decode(Uint8Array.from(atob(blob.data.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
-    const start = text.indexOf('  covers: {'); if (start < 0) return json({ error: 'covers 표를 찾지 못했어요.' }, 500);
-    const end = text.indexOf('\n  },', start), body = text.slice(start, end), line = `    '${cover.id}': '${cover.file}',`;
-    const re = new RegExp(`\\n    '${cover.id}': '[^']*',`);
-    const nb = re.test(body) ? body.replace(re, '\n' + line) : body.replace('  covers: {', '  covers: {\n' + line);
-    text = text.slice(0, start) + nb + text.slice(end);
+    if (cover) {
+      const start = text.indexOf('  covers: {'); if (start < 0) return json({ error: 'covers 표를 찾지 못했어요.' }, 500);
+      const end = text.indexOf('\n  },', start), body = text.slice(start, end), line = `    '${cover.id}': '${cover.file}',`;
+      const re = new RegExp(`\\n    '${cover.id}': '[^']*',`);
+      const nb = re.test(body) ? body.replace(re, '\n' + line) : body.replace('  covers: {', '  covers: {\n' + line);
+      text = text.slice(0, start) + nb + text.slice(end);
+    }
+    if (setFrame) {
+      const key = `\n  ${setFrame.list}: [`, start = text.indexOf(key); if (start < 0) return json({ error: '액자 목록을 찾지 못했어요.' }, 500);
+      const end = text.indexOf('\n  ]', start); let body = text.slice(start, end), n = -1, done = false;
+      body = body.split('\n').map(ln => {
+        if (done || /^\s*\/\//.test(ln)) return ln;
+        const m = ln.match(/^(\s*)'([^']*)'(.*)$/); if (!m) return ln;
+        if (++n !== setFrame.i) return ln;
+        done = true; return `${m[1]}'${setFrame.value}'${m[3]}`;
+      }).join('\n');
+      if (!done) { // 칸이 모자라면 끝에 붙여요
+        const lines = body.split('\n'); for (let k = lines.length - 1; k >= 0; k--) if (/^\s*'[^']*'\s*$/.test(lines[k])) { lines[k] = lines[k].replace(/\s*$/, ','); break; }
+        while (++n < setFrame.i) lines.push(`    'img/frame1.webp',`);
+        lines.push(`    '${setFrame.value}'`); body = lines.join('\n');
+      }
+      text = text.slice(0, start) + body + text.slice(end);
+    }
+    if (hiddenImg) {
+      const re = new RegExp(`(\\{[^{}\\n]*id: '${hiddenImg.id}'[^{}\\n]*image: ')[^']*(')`);
+      if (!re.test(text)) return json({ error: '미공개 캐릭터를 찾지 못했어요: ' + hiddenImg.id }, 404);
+      text = text.replace(re, `$1${hiddenImg.image}$2`);
+    }
     entries.push({ path: 'public/site-data.js', mode: '100644', type: 'blob', content: text });
   }
   if (!entries.length) return json({ ok: true, changed: 0 });

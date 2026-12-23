@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // 에셋 목록 자동 생성 (사이트를 올릴 때마다 Cloudflare 가 실행해요)
 //
 // public/img/c/<캐릭터id>/sfw/   ← SFW 에셋
@@ -131,7 +132,9 @@ console.log(`에셋 목록: 캐릭터 ${Object.keys(data).length}명 · 새로 �
           buf = await img.toBuffer(); fs.writeFileSync(p, buf); cleaned++;
         }
         const m = await sharp(buf, { animated: ext === '.gif' }).metadata();
-        list.push([r, m.width, m.pageHeight || m.height, buf.length]);
+        // 그림이 바뀌면 주소 끝 ?v= 가 바뀌어서 브라우저·크랙이 예전 그림을 다시 쓰지 않아요
+        const v = createHash('sha1').update(buf).digest('hex').slice(0, 8);
+        list.push([r, m.width, m.pageHeight || m.height, buf.length, v]);
       } catch (e) { console.warn('[build-assets] 링크 보관함: 읽을 수 없는 그림이라 건너뜀:', r); }
     }
   };

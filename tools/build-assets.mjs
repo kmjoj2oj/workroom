@@ -2,6 +2,7 @@
 //
 // public/img/c/<캐릭터id>/sfw/   ← SFW 에셋
 // public/img/c/<캐릭터id>/event/ ← 이벤트 에셋
+// public/img/c/<캐릭터id>/side/  ← 주변인물 (있을 때만 탭이 생겨요)
 //
 // 폴더에 그림(png, jpg, webp)을 넣기만 하면 여기서:
 //  1. 사진 정보(EXIF·위치·NAI 프롬프트)를 지우고
@@ -15,7 +16,7 @@ import sharp from 'sharp';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const BASE = path.join(ROOT, 'public/img/c');
 const OUT = path.join(ROOT, 'public/assets-data.js');
-const CATS = ['sfw', 'event'];
+const CATS = ['sfw', 'event', 'side']; // side = 주변인물
 const IMG = /\.(png|jpe?g|webp|avif|gif|bmp|tiff?)$/i;
 const FULL = 1280, THUMB = 420;
 

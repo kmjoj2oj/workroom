@@ -1212,6 +1212,7 @@ function setSeason(name, save) {
   if (window.paintQuilt) window.paintQuilt(season.quilt);
   glow.color.setHex(season.glow);
   if (window.setWinterSill) window.setWinterSill(name === 'winter');
+  if (window.setPlantSeason) window.setPlantSeason(SEASONS[name] ? name : 'winter');
   document.querySelectorAll('#mood button[data-m]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === name)));
   if (save) { try { localStorage.setItem('wr-season', name); } catch (e) {} }
   if (window.Ambience) window.Ambience.season(name);
@@ -1611,12 +1612,84 @@ Promise.all(groupModels.map(async ([grp, name, pos, ry, sc]) => {
     grp.add(m);
   } catch (e) { console.warn('model failed', name, e); }
 }));
+// ----- 서랍장 위 화분: 선인장을 지우고 계절마다 다른 식물 (봄 튤립 · 여름 몬스테라 · 가을 국화 · 겨울 포인세티아) -----
+const plantBox = new THREE.Group(); let plantSeason = 'winter';
+function dresserPlant(m) {
+  m.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry.clone(), P = g.attributes.position, idx = g.index.array, keep = [];
+    for (let i = 0; i < idx.length; i += 3) {
+      let cx = 0, cy = 0;
+      for (let k = 0; k < 3; k++) { cx += P.getX(idx[i + k]); cy += P.getY(idx[i + k]); }
+      if (!(cx / 3 > 0.16 && cy / 3 > 1.005)) keep.push(idx[i], idx[i + 1], idx[i + 2]); // 오른쪽 위 선인장 화분만 빼요
+    }
+    g.setIndex(keep); o.geometry = g;
+  });
+  plantBox.position.set(0.6, 1.0, -0.04); plantBox.scale.setScalar(1.25); m.add(plantBox);
+  buildPlant(plantSeason);
+}
+function leafShape(w, h, notch) { // 잎 모양 (notch: 몬스테라 갈라진 잎)
+  const sh = new THREE.Shape(); sh.moveTo(0, 0);
+  sh.bezierCurveTo(w, h * 0.15, w * 1.05, h * 0.75, 0, h); sh.bezierCurveTo(-w * 1.05, h * 0.75, -w, h * 0.15, 0, 0);
+  if (notch) for (const sd of [-1, 1]) for (const t of [0.35, 0.6]) {
+    const hole = new THREE.Path(); const x = sd * w * 0.55, y = h * t;
+    hole.moveTo(x, y); hole.lineTo(sd * w * 1.2, y + h * 0.06); hole.lineTo(sd * w * 1.2, y + h * 0.1); hole.lineTo(x, y + h * 0.04); sh.holes.push(hole);
+  }
+  return new THREE.ShapeGeometry(sh, 12);
+}
+function buildPlant(name) {
+  plantSeason = name;
+  while (plantBox.children.length) plantBox.remove(plantBox.children[0]);
+  const potCol = { spring: 0xf3d7c9, summer: 0xe9e2d0, autumn: 0xc9703f, winter: 0xb8323a }[name] || 0xc9703f;
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.28, 24), mat(potCol, { roughness: 0.7 })); pot.position.y = 0.14; pot.castShadow = true; plantBox.add(pot);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 24), mat(potCol, { roughness: 0.7 })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.28; plantBox.add(rim);
+  const soil = new THREE.Mesh(new THREE.CircleGeometry(0.19, 20), mat(0x4a3324)); soil.rotation.x = -Math.PI / 2; soil.position.y = 0.27; plantBox.add(soil);
+  const green = mat(0x4f8a3c, { roughness: 0.8, side: THREE.DoubleSide }), stemM = mat(0x5f9440);
+  const stem = (x, z, h, tilt = 0) => { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, h, 6), stemM); st.position.set(x, 0.27 + h / 2, z); st.rotation.z = tilt; plantBox.add(st); return [x - Math.sin(tilt) * h, 0.27 + h * Math.cos(tilt), z]; };
+  const leaf = (geo, m2, x, y, z, ry, rx) => { const l = new THREE.Mesh(geo, m2); l.position.set(x, y, z); l.rotation.set(rx, ry, 0, 'YXZ'); plantBox.add(l); };
+  if (name === 'spring') { // 튤립 다섯 송이
+    const cols = [0xf06a8b, 0xffd34d, 0xe8423f, 0xf7a1c4, 0xffffff];
+    [[0, 0, 0.55, 0], [0.09, 0.05, 0.45, -0.15], [-0.09, 0.04, 0.48, 0.15], [0.05, -0.08, 0.42, -0.1], [-0.05, -0.07, 0.5, 0.12]].forEach(([x, z, h, t], i) => {
+      const [tx, ty, tz] = stem(x, z, h, t), fm = mat(cols[i], { roughness: 0.5, side: THREE.DoubleSide });
+      for (let k = 0; k < 3; k++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), fm); p.scale.set(0.75, 1.45, 0.75); p.rotation.set(Math.PI, k * 2.1, 0.22); p.position.set(tx, ty + 0.06, tz); p.rotateZ(0); plantBox.add(p); }
+      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), fm); bud.scale.set(1, 1.3, 1); bud.position.set(tx, ty + 0.05, tz); plantBox.add(bud);
+    });
+    for (let k = 0; k < 6; k++) leaf(leafShape(0.06, 0.36), green, Math.cos(k * 1.3) * 0.05, 0.27, Math.sin(k * 1.3) * 0.05, k * 1.3, 0.25);
+  } else if (name === 'summer') { // 몬스테라 큰 잎
+    const big = mat(0x2f7a3a, { roughness: 0.7, side: THREE.DoubleSide });
+    [[0, 0.5, 0, 0, -0.5], [0.08, 0.42, 0.05, -0.9, -0.75], [-0.1, 0.4, 0.03, 0.9, -0.7], [0.02, 0.34, -0.1, 2.6, -0.8], [-0.04, 0.6, 0.02, 0.4, -0.25]].forEach(([x, h, z, ry, rx]) => {
+      const [tx, ty, tz] = stem(x * 0.4, z * 0.4, h * 0.7, -x * 1.2);
+      leaf(leafShape(0.2, 0.36, true), big, tx, ty - 0.04, tz, ry, rx);
+    });
+  } else if (name === 'autumn') { // 국화 (노랑 · 주황 · 자주)
+    const cols = [0xf4b63d, 0xe9782f, 0xb8506e, 0xf4d35e, 0xe9782f, 0xf4b63d];
+    for (let k = 0; k < 6; k++) {
+      const a = k * 1.05, r = k ? 0.1 : 0, [tx, ty, tz] = stem(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, 0.3 + (k ? 0 : 0.06), -Math.cos(a) * r * 1.5);
+      const fm = mat(cols[k], { roughness: 0.8 });
+      for (let q = 0; q < 10; q++) { const pe = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), fm); pe.scale.set(1.6, 0.5, 0.7); pe.position.set(tx + Math.cos(q * 0.63) * 0.04, ty + 0.02, tz + Math.sin(q * 0.63) * 0.04); pe.rotation.y = -q * 0.63; plantBox.add(pe); }
+      const c = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mat(0x9b5a1a)); c.position.set(tx, ty + 0.035, tz); plantBox.add(c);
+    }
+    for (let k = 0; k < 6; k++) leaf(leafShape(0.07, 0.16), green, Math.cos(k) * 0.12, 0.3, Math.sin(k) * 0.12, k + Math.PI / 2, 0.9);
+  } else { // 포인세티아 (빨간 별 잎)
+    const red = mat(0xc8202e, { roughness: 0.6, side: THREE.DoubleSide });
+    for (let ring = 0; ring < 2; ring++) for (let k = 0; k < 9; k++) {
+      const a = k / 9 * Math.PI * 2 + ring * 0.35, rr = ring ? 0.03 : 0.06;
+      leaf(leafShape(ring ? 0.05 : 0.07, ring ? 0.18 : 0.26), ring ? red : green, Math.cos(a) * rr, ring ? 0.5 : 0.44, Math.sin(a) * rr, -a + Math.PI / 2, ring ? 1.1 : 1.3);
+    }
+    const [tx, ty, tz] = stem(0, 0, 0.22);
+    for (let k = 0; k < 8; k++) leaf(leafShape(0.08, 0.24), red, 0, 0.47, 0, k * 0.785, 0.7);
+    for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), mat(0xf2d24a, { emissive: 0x553300 })); b.position.set(Math.cos(k * 1.26) * 0.025, 0.5, Math.sin(k * 1.26) * 0.025); plantBox.add(b); }
+  }
+  plantBox.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+window.setPlantSeason = n => buildPlant(n);
 Promise.all(placements.map(async ([name, pos, ry, sc]) => {
   try {
     const src = await loadModel(name);
     const m = src.clone(true);
     m.position.set(...pos); m.rotation.y = ry; m.scale.set(...sc);
     m.traverse(o => { if (o.isMesh) { o.castShadow = name.indexOf('rug') < 0; o.receiveShadow = true; } });
+    if (name === 'cabinet_medium_decorated') dresserPlant(m);
     scene.add(m);
     addQuadPicture(m, name);
   } catch (e) { console.warn('model failed', name, e); }

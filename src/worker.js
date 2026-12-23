@@ -371,6 +371,39 @@ async function uAdmin(request, env, url) {
     if (r.status >= 300) return json({ error: '지우지 못했어요 (' + r.status + '). ' + (r.data.message || '') }, 502);
     return json({ ok: true });
   }
+  if (url.pathname === '/api/u/rename') {
+    // 폴더나 그림 이름 바꾸기: 깃허브 트리를 한 번에 고쳐서 커밋 하나로 옮겨요
+    const clean = p => String(p || '').replace(/\\/g, '/').split('/').map(x => x.trim()).filter(Boolean);
+    const from = clean(url.searchParams.get('from')), to = clean(url.searchParams.get('to'));
+    const bad = parts => !parts.length || parts.length > 6 || parts.some(x => x === '.' || x === '..' || x.startsWith('.') || /[<>:"|?*\u0000-\u001f]/.test(x) || x.length > 100);
+    if (bad(from) || bad(to)) return json({ error: '쓸 수 없는 이름이에요.' }, 400);
+    const F = 'public/u/' + from.join('/'), T = 'public/u/' + to.join('/');
+    if (F === T) return json({ ok: true, moved: 0 });
+    if ((T + '/').startsWith(F + '/')) return json({ error: '폴더를 자기 안으로 옮길 수 없어요.' }, 400);
+    const repo = env.GITHUB_REPO || 'kmjoj2oj/workroom', H = { authorization: 'Bearer ' + env.GITHUB_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'workroom-admin', 'x-github-api-version': '2022-11-28', 'content-type': 'application/json' };
+    const g = async (m, path, body) => { const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, { method: m, headers: H, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => ({})) }; };
+    const ref = await g('GET', 'git/ref/heads/main');
+    if (ref.status !== 200) return json({ error: '깃허브를 읽지 못했어요 (' + ref.status + ').' }, 502);
+    const head = ref.data.object.sha, cm = await g('GET', 'git/commits/' + head), tree = await g('GET', 'git/trees/' + cm.data.tree.sha + '?recursive=1');
+    if (tree.status !== 200 || tree.data.truncated) return json({ error: '깃허브 목록을 읽지 못했어요.' }, 502);
+    const blobs = tree.data.tree.filter(e => e.type === 'blob');
+    const moving = blobs.filter(e => e.path === F || e.path.startsWith(F + '/'));
+    if (!moving.length) return json({ error: '옮길 그림을 찾지 못했어요.' }, 404);
+    const isFile = moving.length === 1 && moving[0].path === F;
+    if (isFile && !U_EXT.test(T)) return json({ error: '그림 이름은 .png .jpg .webp .gif 로 끝나야 해요.' }, 400);
+    const taken = new Set(blobs.map(e => e.path)), entries = [];
+    for (const e of moving) {
+      const np = T + e.path.slice(F.length);
+      if (taken.has(np)) return json({ error: '바꿀 이름에 이미 같은 그림이 있어요: ' + np.slice(9) }, 409);
+      entries.push({ path: np, mode: e.mode, type: 'blob', sha: e.sha }, { path: e.path, mode: e.mode, type: 'blob', sha: null });
+    }
+    const nt = await g('POST', 'git/trees', { base_tree: cm.data.tree.sha, tree: entries });
+    if (nt.status >= 300) return json({ error: '이름을 바꾸지 못했어요 (' + nt.status + ').' }, 502);
+    const nc = await g('POST', 'git/commits', { message: '링크 보관함: ' + from.join('/') + ' → ' + to.join('/'), tree: nt.data.sha, parents: [head] });
+    const up = nc.status < 300 ? await g('PATCH', 'git/refs/heads/main', { sha: nc.data.sha }) : nc;
+    if (up.status >= 300) return json({ error: '이름을 바꾸지 못했어요 (' + up.status + '). 잠시 뒤 다시 해 주세요.' }, 502);
+    return json({ ok: true, moved: moving.length });
+  }
   return json({ error: 'not found' }, 404);
 }
 

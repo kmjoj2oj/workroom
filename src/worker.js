@@ -407,6 +407,74 @@ async function uAdmin(request, env, url) {
   return json({ error: 'not found' }, 404);
 }
 
+
+// ----- 작업실 관리자: 캐릭터 에셋 올리기 · 지우기 · 분류 옮기기 · 대표 그림 (커밋 하나로) -----
+const C_PATH = /^public\/img\/c\/[a-z0-9_-]{1,40}\/(sfw|event|side)\/[^/<>:"|?*\\]{1,120}\.(png|jpe?g|webp|gif)$/i;
+const okAdminPath = p => typeof p === 'string' && !p.includes('..') && !/\/\./.test(p) && (C_PATH.test(p) || /^public\/u\/[^<>:"|?*\\]{1,400}\.(png|jpe?g|webp|gif)$/i.test(p));
+async function adminCommit(request, env) {
+  const st = adminState(request, env);
+  if (st !== 'ok') return json({ error: st === 'unset' ? '관리자 비밀번호가 아직 설정되지 않았어요.' : '관리자 비밀번호가 맞지 않아요.' }, 401);
+  if (!env.GITHUB_TOKEN) return json({ error: '깃허브 열쇠(GITHUB_TOKEN)가 아직 등록되지 않았어요.' }, 500);
+  const b = await request.json().catch(() => null);
+  if (!b) return json({ error: '요청을 읽지 못했어요.' }, 400);
+  const add = Array.isArray(b.add) ? b.add : [], del = Array.isArray(b.del) ? b.del : [], move = Array.isArray(b.move) ? b.move : [];
+  for (const a of add) if (!okAdminPath(a.path) || typeof a.b64 !== 'string') return json({ error: '올릴 수 없는 경로예요: ' + a.path }, 400);
+  for (const d of del) if (!okAdminPath(d)) return json({ error: '지울 수 없는 경로예요: ' + d }, 400);
+  for (const m of move) if (!Array.isArray(m) || !okAdminPath(m[0]) || !okAdminPath(m[1])) return json({ error: '옮길 수 없는 경로예요.' }, 400);
+  const cover = b.cover && /^[a-z0-9_-]{1,40}$/.test(b.cover.id) && /^(sfw|event|side)\/[^'\\/\n]{1,120}$/.test(b.cover.file) ? b.cover : null;
+  const repo = env.GITHUB_REPO || 'kmjoj2oj/workroom', H = { authorization: 'Bearer ' + env.GITHUB_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'workroom-admin', 'x-github-api-version': '2022-11-28', 'content-type': 'application/json' };
+  const g = async (m, path, body) => { const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, { method: m, headers: H, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => ({})) }; };
+  const ref = await g('GET', 'git/ref/heads/main');
+  if (ref.status !== 200) return json({ error: '깃허브를 읽지 못했어요 (' + ref.status + ').' }, 502);
+  const head = ref.data.object.sha, cm = await g('GET', 'git/commits/' + head), tree = await g('GET', 'git/trees/' + cm.data.tree.sha + '?recursive=1');
+  if (tree.status !== 200 || tree.data.truncated) return json({ error: '깃허브 목록을 읽지 못했어요.' }, 502);
+  const blobs = tree.data.tree.filter(e => e.type === 'blob'), byPath = new Map(blobs.map(e => [e.path, e]));
+  // 캐릭터 에셋은 화면엔 .webp 로 보여도 저장소엔 .png 등일 수 있어서, 같은 이름(확장자 무관) + 썸네일(t/)까지 같이 다뤄요
+  const siblings = p => {
+    if (!C_PATH.test(p)) return byPath.has(p) ? [p] : [];
+    const dir = p.slice(0, p.lastIndexOf('/')), base = p.slice(dir.length + 1).replace(/\.[^.]+$/, '');
+    return blobs.filter(e => { const d = e.path.slice(0, e.path.lastIndexOf('/')), n = e.path.slice(d.length + 1).replace(/\.[^.]+$/, ''); return n === base && (d === dir || d === dir + '/t'); }).map(e => e.path);
+  };
+  const entries = [], gone = new Set();
+  for (const d of del) for (const p of siblings(d)) if (!gone.has(p)) { gone.add(p); entries.push({ path: p, mode: '100644', type: 'blob', sha: null }); }
+  for (const [from, to] of move) {
+    const fdir = from.slice(0, from.lastIndexOf('/')), tdir = to.slice(0, to.lastIndexOf('/')), tbase = to.slice(tdir.length + 1).replace(/\.[^.]+$/, '');
+    const src = siblings(from); if (!src.length) return json({ error: '옮길 그림을 찾지 못했어요: ' + from.split('/').pop() }, 404);
+    for (const p of src) {
+      const inT = p.slice(0, p.lastIndexOf('/')).endsWith('/t'), ext = p.slice(p.lastIndexOf('.'));
+      const np = C_PATH.test(from) ? (inT ? tdir + '/t/' : tdir + '/') + tbase + ext : to;
+      if (byPath.has(np) && !gone.has(np)) return json({ error: '옮길 곳에 같은 이름이 있어요: ' + np.split('/').pop() }, 409);
+      entries.push({ path: np, mode: '100644', type: 'blob', sha: byPath.get(p).sha }, { path: p, mode: '100644', type: 'blob', sha: null }); gone.add(p);
+    }
+  }
+  for (const a of add) {
+    let u8; try { u8 = Uint8Array.from(atob(a.b64), c => c.charCodeAt(0)); } catch (e) { return json({ error: '그림을 읽지 못했어요.' }, 400); }
+    if (u8.length > U_MAX) return json({ error: '20MB 이하 그림만 올릴 수 있어요: ' + a.path.split('/').pop() }, 413);
+    const clean = stripMeta(u8, a.path); if (!clean) return json({ error: '그림 파일을 읽지 못했어요: ' + a.path.split('/').pop() }, 400);
+    const bl = await g('POST', 'git/blobs', { content: b64big(clean), encoding: 'base64' });
+    if (bl.status >= 300) return json({ error: '깃허브에 올리지 못했어요 (' + bl.status + ').' }, 502);
+    entries.push({ path: a.path, mode: '100644', type: 'blob', sha: bl.data.sha });
+  }
+  if (cover) {
+    const sd = byPath.get('public/site-data.js'), blob = sd && await g('GET', 'git/blobs/' + sd.sha);
+    if (!blob || blob.status !== 200) return json({ error: 'site-data.js 를 읽지 못했어요.' }, 502);
+    let text = new TextDecoder().decode(Uint8Array.from(atob(blob.data.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
+    const start = text.indexOf('  covers: {'); if (start < 0) return json({ error: 'covers 표를 찾지 못했어요.' }, 500);
+    const end = text.indexOf('\n  },', start), body = text.slice(start, end), line = `    '${cover.id}': '${cover.file}',`;
+    const re = new RegExp(`\\n    '${cover.id}': '[^']*',`);
+    const nb = re.test(body) ? body.replace(re, '\n' + line) : body.replace('  covers: {', '  covers: {\n' + line);
+    text = text.slice(0, start) + nb + text.slice(end);
+    entries.push({ path: 'public/site-data.js', mode: '100644', type: 'blob', content: text });
+  }
+  if (!entries.length) return json({ ok: true, changed: 0 });
+  const nt = await g('POST', 'git/trees', { base_tree: cm.data.tree.sha, tree: entries });
+  if (nt.status >= 300) return json({ error: '바꾸지 못했어요 (' + nt.status + ').' }, 502);
+  const nc = await g('POST', 'git/commits', { message: '관리자: ' + String(b.msg || '에셋 수정').slice(0, 80), tree: nt.data.sha, parents: [head] });
+  const up = nc.status < 300 ? await g('PATCH', 'git/refs/heads/main', { sha: nc.data.sha }) : nc;
+  if (up.status >= 300) return json({ error: '바꾸지 못했어요 (' + up.status + '). 잠시 뒤 다시 해 주세요.' }, 502);
+  return json({ ok: true, changed: entries.length });
+}
+
 async function sheetData(request, env, ctx) {
   const out = body => new Response(body, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
   try {
@@ -455,6 +523,7 @@ export default {
       try {
         await ensureTable(env);
         if (url.pathname.startsWith('/api/u/') && request.method === 'POST') return uAdmin(request, env, url);
+        if (url.pathname === '/api/admin/commit' && request.method === 'POST') return adminCommit(request, env);
         if (url.pathname === '/api/asks') {
           if (request.method === 'GET') return listAsks(request, env);
           if (request.method === 'POST') return createAsk(request, env, ctx);

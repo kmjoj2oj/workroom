@@ -98,7 +98,16 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
   let pw = sessionStorage.getItem('u-pw') || '', admin = false;
   const gone = new Set(JSON.parse(sessionStorage.getItem('u-gone') || '[]'));
   const pending = []; // 방금 올려서 아직 배포 전인 그림
-  ALL = ALL.filter(x => !gone.has(x.path));
+  // 방금 바꾼 이름은 배포가 끝날 때까지 이 탭에서 바뀐 이름으로 보여 줘요
+  const moved = JSON.parse(sessionStorage.getItem('u-moved') || '{}');
+  const applyMoves = list => list.map(x => {
+    for (const [from, to] of Object.entries(moved)) {
+      if (x.path === from || x.path.startsWith(from + '/')) { const p = to + x.path.slice(from.length), ps = p.split('/'); return { ...x, path: p, dir: ps.slice(0, -1).join('/'), file: ps[ps.length - 1] }; }
+    }
+    return x;
+  });
+  ALL = applyMoves(ALL.filter(x => !gone.has(x.path)));
+  { const seen = new Set(); ALL = ALL.filter(x => !seen.has(x.path) && seen.add(x.path)); }
   const src = x => x.blob || url(x.path);
   const card = x => `<div class="card${x.blob ? ' pending' : ''}"><div class="pic" data-zoom="${esc(src(x))}"><img loading="lazy" src="${esc(src(x))}" alt="${esc(x.file)}"></div>
       <div class="meta"><span class="name">${esc(q ? x.path : x.file)}</span><span class="size">${x.w ? x.w + '×' + x.h + ' · ' : ''}${kb(x.bytes)}</span>
@@ -212,13 +221,13 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
     const to = [...parts, n].join('/');
     say('이름 바꾸는 중…');
     const r = await api('rename?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to)), j = await r.json().catch(() => ({}));
-    if (!r.ok) { say(j.error || '이름을 바꾸지 못했어요.', true); return; }
+    if (!r.ok) { say((j.error || '이름을 바꾸지 못했어요.') + (r.status === 404 ? '\n이미 바뀌었을 수 있어요. 1~2분 뒤 새로고침해서 확인해 주세요.' : ''), true); return; }
     ALL = ALL.map(x => {
       const p = x.path === from ? to : x.path.startsWith(from + '/') ? to + x.path.slice(from.length) : null;
       if (!p) return x;
       const ps = p.split('/'); return { ...x, path: p, dir: ps.slice(0, -1).join('/'), file: ps[ps.length - 1] };
     });
-    gone.add(from); sessionStorage.setItem('u-gone', JSON.stringify([...gone]));
+    moved[from] = to; for (const k of Object.keys(moved)) if (moved[k] === from) moved[k] = to; sessionStorage.setItem('u-moved', JSON.stringify(moved));
     say(`✏️ ${j.moved}장의 이름을 바꿨어요. 1~2분 뒤 사이트에 반영돼요.`);
     const d = curDir();
     if (isDir && (d === from || d.startsWith(from + '/'))) go(to + d.slice(from.length)); else draw();

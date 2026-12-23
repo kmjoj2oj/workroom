@@ -388,7 +388,7 @@ async function uAdmin(request, env, url) {
     if (tree.status !== 200 || tree.data.truncated) return json({ error: '깃허브 목록을 읽지 못했어요.' }, 502);
     const blobs = tree.data.tree.filter(e => e.type === 'blob');
     const moving = blobs.filter(e => e.path === F || e.path.startsWith(F + '/'));
-    if (!moving.length) return json({ error: '옮길 그림을 찾지 못했어요.' }, 404);
+    if (!moving.length) return json({ error: '옮길 그림을 찾지 못했어요.' + (blobs.some(e => e.path === T || e.path.startsWith(T + '/')) ? ' 이미 "' + to.join('/') + '" 으로 바뀌어 있어요.' : '') }, 404);
     const isFile = moving.length === 1 && moving[0].path === F;
     if (isFile && !U_EXT.test(T)) return json({ error: '그림 이름은 .png .jpg .webp .gif 로 끝나야 해요.' }, 400);
     const taken = new Set(blobs.map(e => e.path)), entries = [];

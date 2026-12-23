@@ -74,7 +74,7 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
   <p class="help">깃허브 <code>public/u/폴더이름/</code>에 그림을 올리면 1~2분 뒤 여기 생겨요. <b>링크 복사</b>를 눌러 크랙 소개글 같은 곳에 붙여 넣으면 돼요. 올릴 때 사진 정보(NAI 프롬프트 등)는 자동으로 지워져요.</p>
   <div class="bar"><input id="q" type="search" placeholder="모든 폴더에서 파일 이름 찾기" aria-label="파일 이름으로 찾기"></div>
   <nav class="crumb jua" id="crumb" aria-label="현재 폴더"></nav>
-  <div id="tools" hidden><button class="btn2" type="button" id="upBtn">＋ 이 폴더에 그림 올리기</button><button class="btn2 line" type="button" id="mkBtn">📁 새 폴더</button><span class="hint">그림을 여기로 끌어 놓아도 돼요 · 올린 뒤 1~2분 지나면 링크가 열려요</span><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></div>
+  <div id="tools" hidden><button class="btn2" type="button" id="upBtn">＋ 이 폴더에 그림 올리기</button><button class="btn2 line" type="button" id="mkBtn">📁 새 폴더</button><button class="btn2 line" type="button" id="rnBtn">✏️ 이 폴더 이름 바꾸기</button><span class="hint">그림을 여기로 끌어 놓아도 돼요 · 올린 뒤 1~2분 지나면 링크가 열려요</span><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></div>
   <p id="msg"></p>
   <div id="list"></div>
 </main>
@@ -104,10 +104,11 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
       <div class="meta"><span class="name">${esc(q ? x.path : x.file)}</span><span class="size">${x.w ? x.w + '×' + x.h + ' · ' : ''}${kb(x.bytes)}</span>
       ${x.blob ? '<span class="wait">⏳ 올라가는 중 · 1~2분 뒤 링크가 열려요</span>' : ''}
       <button type="button" data-copy="${esc(url(x.path))}">링크 복사</button>
-      ${admin ? `<button type="button" class="del" data-del="${esc(x.path)}">🗑 지우기</button>` : ''}</div></div>`;
+      ${admin && !x.blob ? `<button type="button" class="del" style="color:var(--accent);border-color:var(--line)" data-ren="${esc(x.path)}">✏️ 이름 바꾸기</button><button type="button" class="del" data-del="${esc(x.path)}">🗑 지우기</button>` : ''}</div></div>`;
   function draw() {
     const d = curDir();
     document.getElementById('tools').hidden = !admin || !!q;
+    document.getElementById('rnBtn').hidden = !curDir();
     if (!ALL.length && !admin) { crumb.innerHTML = ''; list.innerHTML = '<p class="empty">아직 올린 그림이 없어요. 깃허브 <b>public/u/</b> 안에 폴더째로 그림을 올려 보세요.</p>'; return; }
     if (q) { // 검색은 모든 폴더에서
       crumb.innerHTML = `<span>“${esc(q)}” 검색 결과</span>`;
@@ -132,7 +133,7 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
       const xs = subs.get(name), pics = xs.slice(0, 4);
       return `<a class="folder" href="#/${(pre + name).split('/').map(encodeURIComponent).join('/')}">
         <div class="fpics">${pics.length ? pics.map(x => `<img loading="lazy" src="${esc(url(x.path))}" alt="">`).join('') : '<span class="icon">📁</span>'}</div>
-        <b class="jua">📁 ${esc(name)}</b><small>그림 ${xs.length}장</small></a>`;
+        <b class="jua">📁 ${esc(name)}</b><small>그림 ${xs.length}장</small>${admin ? `<button type="button" class="btn2 line" style="font-size:13px;padding:4px 8px" data-ren="${esc(pre + name)}" data-dir="1">✏️ 이름 바꾸기</button>` : ''}</a>`;
     }).join('');
     list.innerHTML = (folderHtml ? `<div class="folders">${folderHtml}</div>` : '') + (files.length ? `<div class="grid">${files.map(card).join('')}</div>` : '');
     window.scrollTo(0, 0);
@@ -202,6 +203,31 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
     }
     say((okN ? `✅ ${okN}장 올렸어요. 1~2분 뒤 사이트에 반영되면 링크가 열려요.` : '') + (errs.length ? `\n❌ 못 올린 그림:\n` + errs.join('\n') : ''), !!errs.length && !okN);
   }
+  // 이름 바꾸기 (폴더 · 그림). 이미 붙여 둔 링크는 옛 이름이라 안 보이게 돼요
+  async function rename(from, isDir) {
+    const parts = from.split('/'), oldName = parts.pop();
+    let n = (prompt(`새 이름을 적어 주세요.\n(이미 크랙 등에 붙여 둔 링크는 옛 주소라 안 보이게 돼요)`, oldName) || '').trim().replace(/[\\/]+/g, '-');
+    if (!n || n === oldName) return;
+    if (!isDir && !/\.(png|jpe?g|webp|gif)$/i.test(n)) n += oldName.slice(oldName.lastIndexOf('.'));
+    const to = [...parts, n].join('/');
+    say('이름 바꾸는 중…');
+    const r = await api('rename?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to)), j = await r.json().catch(() => ({}));
+    if (!r.ok) { say(j.error || '이름을 바꾸지 못했어요.', true); return; }
+    ALL = ALL.map(x => {
+      const p = x.path === from ? to : x.path.startsWith(from + '/') ? to + x.path.slice(from.length) : null;
+      if (!p) return x;
+      const ps = p.split('/'); return { ...x, path: p, dir: ps.slice(0, -1).join('/'), file: ps[ps.length - 1] };
+    });
+    gone.add(from); sessionStorage.setItem('u-gone', JSON.stringify([...gone]));
+    say(`✏️ ${j.moved}장의 이름을 바꿨어요. 1~2분 뒤 사이트에 반영돼요.`);
+    const d = curDir();
+    if (isDir && (d === from || d.startsWith(from + '/'))) go(to + d.slice(from.length)); else draw();
+  }
+  document.getElementById('rnBtn').addEventListener('click', () => { const d = curDir(); if (d) rename(d, true); });
+  list.addEventListener('click', e => {
+    const b = e.target.closest('[data-ren]'); if (!b || !admin) return;
+    e.preventDefault(); e.stopPropagation(); rename(b.dataset.ren, !!b.dataset.dir);
+  }, true);
   // 지우기
   list.addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b || !admin) return;

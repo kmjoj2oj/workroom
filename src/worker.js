@@ -278,6 +278,102 @@ function rowsToSecrets(rows) {
   return rows.slice(1).map(r => ({ who: get(r, wi), id: get(r, ii).toLowerCase().replace(/[^a-z0-9_-]/g, ''), text: get(r, ti).slice(0, 2000), hide: /^(o|y|yes|true|숨김|✓|✔|1)$/i.test(get(r, hi)) }))
     .filter(x => x.text && !x.hide).map(({ hide, ...x }) => x);
 }
+
+// ----- 링크 보관함 관리 (/u/): 관리자가 올리고 지우면 깃허브 public/u/ 에 커밋해요 → 1~2분 뒤 배포 -----
+// 필요한 비밀: GITHUB_TOKEN (이 저장소 Contents 읽기/쓰기 권한), 선택: GITHUB_REPO (기본 kmjoj2oj/workroom)
+const U_EXT = /\.(png|jpe?g|webp|gif)$/i, U_MAX = 20 * 1024 * 1024;
+function uPath(p) {
+  const parts = String(p || '').replace(/\\/g, '/').split('/').map(x => x.trim()).filter(Boolean);
+  if (!parts.length || parts.length > 6) return null;
+  for (const x of parts) if (x === '.' || x === '..' || x.startsWith('.') || /[<>:"|?*\u0000-\u001f]/.test(x) || x.length > 100) return null;
+  const path = parts.join('/');
+  if (!U_EXT.test(path) || /^(index\.html|list\.js)$/i.test(path)) return null;
+  return path;
+}
+const b64big = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+// 사진 정보(NAI 프롬프트·EXIF·XMP) 빼기 — 그림 자체는 그대로 (다시 압축하지 않아요)
+function stripMeta(u8, path) {
+  const ext = path.split('.').pop().toLowerCase(), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const out = [];
+  try {
+    if (ext === 'png') {
+      out.push(u8.subarray(0, 8));
+      for (let i = 8; i + 8 <= u8.length;) {
+        const len = dv.getUint32(i), type = String.fromCharCode(...u8.subarray(i + 4, i + 8)), end = i + 12 + len;
+        if (!['tEXt', 'iTXt', 'zTXt', 'eXIf', 'tIME'].includes(type)) out.push(u8.subarray(i, end));
+        i = end; if (type === 'IEND') break;
+      }
+    } else if (ext === 'jpg' || ext === 'jpeg') {
+      out.push(u8.subarray(0, 2));
+      let i = 2;
+      while (i + 4 <= u8.length && u8[i] === 0xFF) {
+        const m = u8[i + 1];
+        if (m === 0xDA) { out.push(u8.subarray(i)); i = u8.length; break; }
+        const len = dv.getUint16(i + 2), end = i + 2 + len;
+        if (!(m === 0xE1 || m === 0xED || m === 0xFE)) out.push(u8.subarray(i, end)); // EXIF/XMP · IPTC · 주석 빼기
+        i = end;
+      }
+      if (i < u8.length) out.push(u8.subarray(i));
+    } else if (ext === 'webp') {
+      const chunks = [];
+      for (let i = 12; i + 8 <= u8.length;) {
+        const type = String.fromCharCode(...u8.subarray(i, i + 4)), len = dv.getUint32(i + 4, true), end = i + 8 + len + (len & 1);
+        if (type !== 'EXIF' && type !== 'XMP ') {
+          const c = u8.slice(i, end);
+          if (type === 'VP8X') c[8] &= ~0x0C; // EXIF/XMP 표시 끄기
+          chunks.push(c);
+        }
+        i = end;
+      }
+      const size = chunks.reduce((a, c) => a + c.length, 0) + 4, head = new Uint8Array(12);
+      head.set(u8.subarray(0, 12)); new DataView(head.buffer).setUint32(4, size, true);
+      out.push(head, ...chunks);
+    } else return u8; // gif 는 그대로
+  } catch (e) { return null; }
+  const total = out.reduce((a, c) => a + c.length, 0), r = new Uint8Array(total);
+  let o = 0; for (const c of out) { r.set(c, o); o += c.length; }
+  return r;
+}
+async function gh(env, method, path, body) {
+  const repo = env.GITHUB_REPO || 'kmjoj2oj/workroom';
+  const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
+    method, headers: { authorization: 'Bearer ' + env.GITHUB_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'workroom-admin', 'x-github-api-version': '2022-11-28', 'content-type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return { status: r.status, data: await r.json().catch(() => ({})) };
+}
+async function uAdmin(request, env, url) {
+  const st = adminState(request, env);
+  if (st === 'unset') return json({ error: '관리자 비밀번호(ADMIN_PASSWORD)가 아직 설정되지 않았어요.' }, 500);
+  if (st !== 'ok') return json({ error: st === 'none' ? '관리자 비밀번호를 입력해 주세요.' : '비밀번호가 맞지 않아요.' }, 401);
+  if (url.pathname === '/api/u/check') return json({ ok: true, token: !!env.GITHUB_TOKEN });
+  if (!env.GITHUB_TOKEN) return json({ error: '깃허브 열쇠(GITHUB_TOKEN)가 아직 등록되지 않았어요.' }, 500);
+  if (url.pathname === '/api/u/upload') {
+    const path = uPath(url.searchParams.get('path'));
+    if (!path) return json({ error: '파일 이름이나 폴더 이름을 쓸 수 없어요. (png·jpg·webp·gif 만)' }, 400);
+    const raw = new Uint8Array(await request.arrayBuffer());
+    if (!raw.length || raw.length > U_MAX) return json({ error: '20MB 이하 그림만 올릴 수 있어요.' }, 413);
+    const clean = stripMeta(raw, path);
+    if (!clean) return json({ error: '그림 파일을 읽지 못했어요.' }, 400);
+    const full = 'public/u/' + path, old = await gh(env, 'GET', full);
+    if (old.status === 200 && url.searchParams.get('overwrite') !== '1') return json({ error: '같은 이름의 그림이 이미 있어요.', exists: true }, 409);
+    const r = await gh(env, 'PUT', full, { message: '링크 보관함: ' + path + ' 올림', content: b64big(clean), branch: 'main', ...(old.status === 200 ? { sha: old.data.sha } : {}) });
+    if (r.status >= 300) return json({ error: '깃허브에 올리지 못했어요 (' + r.status + '). ' + (r.data.message || '') }, 502);
+    return json({ ok: true, path, bytes: clean.length, removed: raw.length - clean.length });
+  }
+  if (url.pathname === '/api/u/delete') {
+    const path = uPath(url.searchParams.get('path'));
+    if (!path) return json({ error: '지울 수 없는 경로예요.' }, 400);
+    const full = 'public/u/' + path, old = await gh(env, 'GET', full);
+    if (old.status === 404) return json({ ok: true, gone: true });
+    if (old.status !== 200) return json({ error: '깃허브에서 찾지 못했어요 (' + old.status + ').' }, 502);
+    const r = await gh(env, 'DELETE', full, { message: '링크 보관함: ' + path + ' 지움', sha: old.data.sha, branch: 'main' });
+    if (r.status >= 300) return json({ error: '지우지 못했어요 (' + r.status + '). ' + (r.data.message || '') }, 502);
+    return json({ ok: true });
+  }
+  return json({ error: 'not found' }, 404);
+}
+
 async function sheetData(request, env, ctx) {
   const out = body => new Response(body, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
   try {
@@ -325,6 +421,7 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       try {
         await ensureTable(env);
+        if (url.pathname.startsWith('/api/u/') && request.method === 'POST') return uAdmin(request, env, url);
         if (url.pathname === '/api/asks') {
           if (request.method === 'GET') return listAsks(request, env);
           if (request.method === 'POST') return createAsk(request, env, ctx);

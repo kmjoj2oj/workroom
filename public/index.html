@@ -213,6 +213,16 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
 .masonry .ph{display:block;width:100%}
 .masonry img.ph{height:auto;cursor:zoom-in;background:#f3e3cc}
 .gtabs{display:flex;flex-wrap:wrap;gap:8px}
+.atile{position:relative;display:grid}
+.atile .aops{position:absolute;left:6px;right:6px;bottom:6px;display:flex;flex-wrap:wrap;gap:4px;justify-content:center;opacity:.95}
+.atile .aops button,.atile .aops select{border:0;border-radius:999px;background:rgba(255,250,240,.94);color:#3f2c22;font:inherit;font-size:12px;padding:4px 8px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.atile .aops [data-adel]{color:#b23a2a}
+.atile.pending{opacity:.7}
+.admbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border:2px dashed #e0b860;border-radius:14px;background:#fffaf0}
+.admbar.drag{background:#fff1cc}
+.admbar .muted{font-size:13px}
+#admmsg{white-space:pre-line;font-size:14px}
+#admmsg.err{color:#b23a2a}
 .gtabs button{border:2px solid #e3cdb0;background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;min-height:40px;font-size:15px}
 .gtabs button[aria-pressed="true"]{background:#7a5236;border-color:#7a5236;color:#fff6e8}
 .adult{background:#fff;border:2px solid #efe0cb;border-radius:20px;padding:16px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
@@ -454,6 +464,26 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     } catch (e) { if (msg) msg.textContent = '저장하지 못했어요. 잠시 뒤 다시 해 주세요.'; }
     btn.disabled = false;
   }
+  // ----- 관리자 모드 (ASK 관리자 비밀번호와 같아요). 그림 올리기·지우기·분류 옮기기·대표 정하기 -----
+  const ADM = { on: false, pw: '' };
+  try { ADM.pw = sessionStorage.getItem('wr-admin') || ''; } catch (e) {}
+  const admApi = (path, body) => fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-password': encodeURIComponent(ADM.pw) }, body: body ? JSON.stringify(body) : undefined });
+  async function admCheck(silent) {
+    if (!ADM.pw) return false;
+    try {
+      const r = await admApi('u/check'), j = await r.json().catch(() => ({}));
+      if (!r.ok) { ADM.on = false; ADM.pw = ''; try { sessionStorage.removeItem('wr-admin'); } catch (e) {} if (!silent) alert(j.error || '들어가지 못했어요.'); return false; }
+      ADM.on = true; ADM.token = !!j.token; try { sessionStorage.setItem('wr-admin', ADM.pw); } catch (e) {} if (typeof ask === 'object') ask.admin = ADM.pw;
+      return true;
+    } catch (e) { if (!silent) alert('서버에 연결하지 못했어요.'); return false; }
+  }
+  admCheck(true).then(ok => { if (ok && /^#?(work|hidden)-/.test(location.hash.slice(1))) route(); });
+  const assetPath = it => { const m = it && typeof it === 'object' && !it.pending && String(it.full || '').match(/^img\/c\/([a-z0-9_-]+)\/(sfw|event|side)\/([^/?#]+)$/i); return m ? { id: m[1], cat: m[2], file: m[3] } : null; };
+  function admOps(it) {
+    const a = assetPath(it); if (!a) return '';
+    const opts = [['sfw', 'SFW'], ['event', '이벤트'], ['side', '주변인물']].map(([k, n]) => `<option value="${k}"${k === a.cat ? ' selected' : ''}>${k === a.cat ? '📂 ' : '→ '}${n}</option>`).join('');
+    return `<div class="aops"><button type="button" data-acover="${esc(it.full)}" title="대표 그림으로">⭐ 대표</button><select data-amove="${esc(it.full)}" aria-label="분류 옮기기">${opts}</select><button type="button" data-adel="${esc(it.full)}" title="지우기">🗑</button></div>`;
+  }
   function tiles(list, from, to) {
     let h = '';
     const sz = tileCss();
@@ -465,7 +495,8 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         const L = Math.max(it.w, it.h), tw = Math.round(it.w * Math.min(1, 420 / L)), fw = Math.round(it.w * Math.min(1, 1280 / L));
         ss = ` srcset="${esc(u)} ${tw}w, ${esc(safeUrl(it.full))} ${fw}w" sizes="${sz}px" style="max-width:${fw}px;justify-self:center"`;
       }
-      h += u ? `<img class="ph zoom"${ss} src="${esc(u)}" alt="${esc(obj && it.label ? it.label : '에셋 ' + (i + 1))}" loading="lazy" data-full="${esc(safeUrl(obj ? it.full : it))}"${obj && it.w ? ` width="${+it.w}" height="${+it.h}"` : ''}>` : `<div class="ph" style="aspect-ratio:${ratios[i % ratios.length]};background:${tints[(i * 5) % tints.length]}">에셋 ${i + 1}</div>`;
+      const tile = u ? `<img class="ph zoom"${ss} src="${esc(u)}" alt="${esc(obj && it.label ? it.label : '에셋 ' + (i + 1))}" loading="lazy" data-full="${esc(safeUrl(obj ? it.full : it))}"${obj && it.w ? ` width="${+it.w}" height="${+it.h}"` : ''}>` : `<div class="ph" style="aspect-ratio:${ratios[i % ratios.length]};background:${tints[(i * 5) % tints.length]}">에셋 ${i + 1}</div>`;
+      h += ADM.on && obj && (it.pending || assetPath(it)) ? `<div class="atile${it.pending ? ' pending' : ''}">${tile}${it.pending ? '' : admOps(it)}</div>` : tile;
     }
     return h;
   }
@@ -487,9 +518,10 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         ${w.intro ? `<p class="intro">${esc(w.intro)}</p>` : ''}
         <div class="row" style="justify-content:space-between">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : '<span></span>'}${fromTrash || !safeUrl(w.postype) ? '' : `<a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype))}" target="_blank" rel="noopener" title="포스타입에서 성인인증 후 볼 수 있어요">NSFW는 여기로 →</a>`}</div></div></div>
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px;--cols:${colsNow()}">
-        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}</div>
+        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}${isH || fromTrash ? '' : ADM.on ? '<span class="muted" style="font-size:13px">🔓 관리 중</span>' : '<button class="small" type="button" data-admlogin title="관리자">🔑</button>'}</div>
           <div class="colpick jua" role="group" aria-label="한 줄에 몇 장씩 볼까요"><span class="muted">한 줄에</span>${[1, 2, 3, 4].map(k => `<button type="button" data-cols="${k}" aria-pressed="${k === colsNow()}">${k}</button>`).join('')}</div></div>
-        <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => (g.key === 'side' && !g.items.length ? '' : `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`)).join('')}</div>
+        <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => (g.key === 'side' && !g.items.length && !ADM.on ? '' : `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`)).join('')}</div>
+        ${ADM.on && !isH && !fromTrash ? (w.id ? `<div class="admbar" id="admbar"><button class="btn jua" type="button" data-aup style="border:0;padding:8px 14px;font-size:15px">＋ 그림 올리기</button><span class="muted">지금 고른 분류(전체면 SFW)에 올라가요 · 여기로 끌어 놓아도 돼요 · 1~2분 뒤 사이트에 반영돼요</span><input type="file" id="aupfile" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden><span id="admmsg" class="${ADM.err ? 'err' : ''}">${esc(ADM.msg || '')}</span>${ADM.token ? '' : '<span class="err" style="width:100%">⚠️ 깃허브 열쇠(GITHUB_TOKEN)가 아직 없어서 바꿀 수 없어요.</span>'}</div>` : '<p class="muted" style="margin:0">⚠️ 이 캐릭터는 시트에 에셋id가 없어서 그림을 올릴 수 없어요. 시트에 에셋id를 먼저 적어 주세요.</p>') : ''}
         <div class="masonry" id="mas"></div>
         <div id="more" class="muted" style="text-align:center">${n > 12 ? '더 불러오는 중…' : ''}</div>
       </section>
@@ -681,7 +713,78 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     } catch (err) { ask.msg = err.message || '저장하지 못했어요. 잠시 뒤 다시 해 주세요.'; renderAsk(); }
   });
 
+  // 관리자 동작들
+  const admSay = (t, err) => { ADM.msg = t; ADM.err = !!err; const m = document.getElementById('admmsg'); if (m) { m.textContent = t; m.className = err ? 'err' : ''; } else if (err) alert(t); };
+  function admRerender() {
+    const gi = window.WR.curGrp || -1, y = sheet.scrollTop; route(); sheet.scrollTop = y;
+    const b = sheet.querySelector(`[data-grp="${gi}"]`); if (b && gi >= 0) b.click();
+  }
+  const findItem = (w, full) => { for (const g of w.groups || []) { const k = g.items.findIndex(it => it.full === full); if (k >= 0) return [g, k]; } return [null, -1]; };
+  async function admCommit(body, okMsg) {
+    admSay('저장하는 중…');
+    try {
+      const r = await admApi('admin/commit', body), j = await r.json().catch(() => ({}));
+      if (!r.ok) { admSay(j.error || '저장하지 못했어요.', true); return false; }
+      admSay(okMsg); return true;
+    } catch (e) { admSay('서버에 연결하지 못했어요.', true); return false; }
+  }
+  async function admAct(kind, full, to) {
+    const w = window.WR.curWork, a = assetPath({ full }); if (!w || !a) return;
+    const path = 'public/' + full;
+    if (kind === 'del') {
+      if (!confirm(`이 그림(${a.cat}/${a.file})을 지울까요?`)) return;
+      if (!await admCommit({ msg: `${a.id} ${a.cat}/${a.file} 지움`, del: [path] }, '🗑 지웠어요. 1~2분 뒤 사이트에 반영돼요.')) return;
+      const [g, k] = findItem(w, full); if (g) g.items.splice(k, 1);
+    } else if (kind === 'cover') {
+      if (!await admCommit({ msg: `${a.id} 대표 그림`, cover: { id: a.id, file: a.cat + '/' + a.file } }, '⭐ 대표 그림을 바꿨어요. 1~2분 뒤 사이트에 반영돼요.')) return;
+      const [g, k] = findItem(w, full); if (g) w.image = g.items[k].thumb; w.cover = a.cat + '/' + a.file;
+    } else if (kind === 'move') {
+      if (to === a.cat) return;
+      if (!await admCommit({ msg: `${a.id} ${a.file} ${a.cat}→${to}`, move: [[path, `public/img/c/${a.id}/${to}/${a.file}`]] }, '📂 옮겼어요. 1~2분 뒤 사이트에 반영돼요.')) return;
+      const [g, k] = findItem(w, full), tg = (w.groups || []).find(x => x.key === to);
+      if (g && tg) { const [it] = g.items.splice(k, 1); it.pending = true; tg.items.push(it); }
+    }
+    w.assets = (w.groups || []).flatMap(g => g.items);
+    admRerender();
+  }
+  sheet.addEventListener('change', e => {
+    const sel = e.target.closest('[data-amove]'); if (sel && ADM.on) { admAct('move', sel.dataset.amove, sel.value); return; }
+    if (e.target.id === 'aupfile') { admUpload([...e.target.files]); e.target.value = ''; }
+  });
+  ['dragover', 'drop'].forEach(t => sheet.addEventListener(t, e => {
+    const bar = e.target.closest && e.target.closest('#assets'); if (!ADM.on || !bar || !document.getElementById('admbar')) return;
+    e.preventDefault(); if (t === 'drop') admUpload([...e.dataTransfer.files]);
+  }));
+  async function admUpload(files) {
+    const w = window.WR.curWork; if (!w || !w.id) return;
+    files = files.filter(f => /\.(png|jpe?g|webp|gif)$/i.test(f.name));
+    if (!files.length) { admSay('png · jpg · webp · gif 그림만 올릴 수 있어요.', true); return; }
+    const gi = window.WR.curGrp, cat = gi >= 0 && w.groups[gi] ? w.groups[gi].key : 'sfw';
+    let next = 0; (w.groups || []).forEach(g => g.items.forEach(it => { const m = String(it.full || '').match(/\/(\d+)\.[a-z]+$/i); if (m) next = Math.max(next, +m[1]); }));
+    const toB64 = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = bad; r.readAsDataURL(f); });
+    const add = [], local = [];
+    for (const f of files) {
+      next++; const ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase(), name = String(next).padStart(3, '0') + ext;
+      add.push({ path: `public/img/c/${w.id}/${cat}/${name}`, b64: await toB64(f) });
+      local.push({ full: URL.createObjectURL(f), thumb: '', label: name, pending: true });
+    }
+    const total = add.reduce((s, a) => s + a.b64.length, 0);
+    if (total > 60 * 1024 * 1024) { admSay('한 번에 너무 많아요. 나눠서 올려 주세요 (40MB 정도까지).', true); return; }
+    if (!await admCommit({ msg: `${w.id} ${cat} 에 ${add.length}장 올림`, add }, `✅ ${add.length}장 올렸어요. 1~2분 뒤 사이트에 반영돼요.`)) return;
+    const tg = (w.groups || []).find(x => x.key === cat);
+    local.forEach(it => { it.thumb = it.full; if (tg) tg.items.push(it); });
+    w.assets = (w.groups || []).flatMap(g => g.items);
+    admRerender();
+  }
   sheet.addEventListener('click', async e => {
+    if (e.target.closest('[data-admlogin]')) {
+      const pw = prompt('관리자 비밀번호 (ASK 관리자와 같아요)'); if (!pw) return;
+      ADM.pw = pw.trim(); if (await admCheck(false)) route(); return;
+    }
+    if (e.target.closest('[data-aup]')) { const f = document.getElementById('aupfile'); if (f) f.click(); return; }
+    const ad = e.target.closest('[data-adel], [data-acover]');
+    if (ad && ADM.on) { e.stopPropagation(); admAct(ad.dataset.adel ? 'del' : 'cover', ad.dataset.adel || ad.dataset.acover); return; }
+    if (e.target.closest('[data-amove]')) { e.stopPropagation(); return; }
     const zb = e.target.closest('[data-zipall]');
     if (zb) { zipAll(zb); return; }
     const z = e.target.closest('[data-full]');
@@ -797,7 +900,8 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         }
       };
       setList(total ? list : []);
-      window.WR.setGroup = gi => setList(gi < 0 ? list : w.groups[gi].items);
+      window.WR.curGrp = -1;
+      window.WR.setGroup = gi => { window.WR.curGrp = gi; setList(gi < 0 ? list : w.groups[gi].items); };
     } else if (h === 'assets') {
       return;
     } else {

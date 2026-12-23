@@ -194,7 +194,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 .btn.line{background:none;border:2px solid #7a5236;color:#7a5236}
 .masonry{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:14px;align-items:start}
 .date{margin:0 0 4px;color:#a0714d;font-size:15px}
-.intro{margin:0;color:#5c4434;white-space:pre-line;line-height:1.6}
+.intro{margin:0;color:#5c4434;white-space:pre-line;line-height:1.6;background:#fff;border:2px solid #efe0cb;border-radius:20px;padding:16px 20px}
 .wip{display:flex;gap:18px;align-items:center;text-align:left;width:100%;border:3px solid var(--line);border-radius:22px;padding:14px;background:linear-gradient(120deg,var(--wa),#fff6e8 70%);color:var(--ink);font:inherit;position:relative;overflow:hidden}
 button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:translateY(-2px)}
 .wip img,.wipph{width:clamp(96px,22vw,150px);aspect-ratio:1/1;object-fit:cover;border-radius:16px;border:3px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.12);flex:none;background:#fff6e8}
@@ -274,7 +274,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   const ASSETS = window.ASSETS || {};
   // 에셋은 두 갈래: SFW (img/c/id/sfw/) · 이벤트 (img/c/id/event/). NSFW 는 사이트에 안 올리고 포스타입으로 연결해요.
   // site-data.js 의 extra: ['img/파일.webp'] 는 SFW 뒤에 붙어요.
-  const CATS = [['sfw', 'SFW'], ['event', '이벤트']];
+  const CATS = [['sfw', 'SFW'], ['event', '이벤트'], ['side', '주변인물']]; // 주변인물은 그림이 있을 때만 탭이 보여요
   [...SITE.characters, ...(SITE.hidden || [])].forEach(c => {
     const a = (c.id && ASSETS[c.id]) || {};
     c.groups = CATS.map(([k, label]) => {
@@ -485,12 +485,11 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         <div>${w.date ? `<p class="date jua">공개일 ${esc(w.date)}</p>` : ''}<h2 class="jua">${esc(w.name)}</h2>
         <div class="tags">${fromTrash || isH ? '' : `<span>${esc(p.name)}</span>`}${(w.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
         ${w.intro ? `<p class="intro">${esc(w.intro)}</p>` : ''}
-        ${fromTrash || !safeUrl(w.postype) ? '' : `<div class="adult"><p><b class="jua" style="color:var(--ink)">NSFW 에셋</b> · 포스타입에서 성인인증 후 볼 수 있어요.</p><a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype))}" target="_blank" rel="noopener">NSFW는 여기로 →</a></div>`}
-        <div class="row">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : ''}<a class="btn line jua" href="#assets">↓ ${fromTrash ? '남은 ' : ''}에셋 보기</a></div></div></div>
+        <div class="row" style="justify-content:space-between">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : '<span></span>'}${fromTrash || !safeUrl(w.postype) ? '' : `<a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype))}" target="_blank" rel="noopener" title="포스타입에서 성인인증 후 볼 수 있어요">NSFW는 여기로 →</a>`}</div></div></div>
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px;--cols:${colsNow()}">
         <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}</div>
           <div class="colpick jua" role="group" aria-label="한 줄에 몇 장씩 볼까요"><span class="muted">한 줄에</span>${[1, 2, 3, 4].map(k => `<button type="button" data-cols="${k}" aria-pressed="${k === colsNow()}">${k}</button>`).join('')}</div></div>
-        <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`).join('')}</div>
+        <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => (g.key === 'side' && !g.items.length ? '' : `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`)).join('')}</div>
         <div class="masonry" id="mas"></div>
         <div id="more" class="muted" style="text-align:center">${n > 12 ? '더 불러오는 중…' : ''}</div>
       </section>

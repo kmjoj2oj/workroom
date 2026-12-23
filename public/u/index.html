@@ -83,11 +83,13 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
 <script>
 (() => {
   // ULIST: [경로, 너비, 높이, 바이트] — 경로의 '/' 로 폴더를 나눠요
-  let ALL = (window.ULIST || []).map(([path, w, h, bytes]) => {
+  let ALL = (window.ULIST || []).map(([path, w, h, bytes, v]) => {
     const parts = path.split('/');
-    return { path, dir: parts.slice(0, -1).join('/'), file: parts[parts.length - 1], w, h, bytes };
+    return { path, dir: parts.slice(0, -1).join('/'), file: parts[parts.length - 1], w, h, bytes, v };
   });
-  const url = p => location.origin + '/u/' + p.split('/').map(encodeURIComponent).join('/');
+  const vOf = {}; (window.ULIST || []).forEach(x => { if (x[4]) vOf[x[0]] = x[4]; });
+  // 그림이 바뀔 때마다 ?v= 가 달라져요 (같은 이름으로 바꿔 올려도 새 그림이 보이게)
+  const url = p => location.origin + '/u/' + p.split('/').map(encodeURIComponent).join('/') + (vOf[p] ? '?v=' + vOf[p] : '');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kb = b => b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
   const list = document.getElementById('list'), crumb = document.getElementById('crumb');

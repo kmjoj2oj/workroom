@@ -402,7 +402,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   function hiddenView() {
     return `<div class="panel">
       <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button>
-      <h2 class="jua">미공개 캐릭터</h2><span class="muted">${hidden.length}명</span>${ADM.on ? '<span class="muted" style="font-size:13px">🔓 관리 중</span>' : '<button class="small" type="button" data-admlogin title="관리자">🔑</button>'}</div>
+      <h2 class="jua">미공개 캐릭터</h2><span class="muted">${hidden.length}명</span>${ADM.on ? '<button class="small" type="button" data-admlogout title="관리자 모드 끄기">🔓 관리 끄기</button>' : '<button class="small" type="button" data-admlogin title="관리자">🔑</button>'}</div>
       <div class="frames">${hidden.map((h, i) => `<figure class="frame${safeUrl(h.image) ? ' go' : ''}"${safeUrl(h.image) ? ` data-zoom="${esc(safeUrl(h.image))}" role="button" tabindex="0" aria-label="${esc(h.name)} 그림 크게 보기"` : ''} style="margin:0;transform:rotate(${[-1.2, 0.8, -0.4, 1.1][i % 4]}deg)">
         <div class="wood"><div class="matte">${pic(h.image, tints[i % tints.length], '그림 자리', '4/5').replace('class="ph"', 'class="art ph"')}</div></div>
         <figcaption class="tag"><b class="jua">${esc(h.name)}</b>${esc(h.memo)}${ADM.on && h.id ? `<br><button class="small" type="button" data-hidup="${esc(h.id)}" style="margin-top:6px">📤 사진 바꾸기</button>` : ''}</figcaption></figure>`).join('')}</div>
@@ -521,7 +521,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         ${w.intro ? `<p class="intro">${esc(w.intro)}</p>` : ''}
         <div class="row" style="justify-content:space-between">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : '<span></span>'}${fromTrash || !safeUrl(w.postype) ? '' : `<a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype))}" target="_blank" rel="noopener" title="포스타입에서 성인인증 후 볼 수 있어요">NSFW는 여기로 →</a>`}</div></div></div>
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px;--cols:${colsNow()}">
-        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}${isH || fromTrash ? '' : ADM.on ? '<span class="muted" style="font-size:13px">🔓 관리 중</span>' : '<button class="small" type="button" data-admlogin title="관리자">🔑</button>'}</div>
+        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}${isH || fromTrash ? '' : ADM.on ? '<button class="small" type="button" data-admlogout title="관리자 모드 끄기">🔓 관리 끄기</button>' : '<button class="small" type="button" data-admlogin title="관리자">🔑</button>'}</div>
           <div class="colpick jua" role="group" aria-label="한 줄에 몇 장씩 볼까요"><span class="muted">한 줄에</span>${[1, 2, 3, 4].map(k => `<button type="button" data-cols="${k}" aria-pressed="${k === colsNow()}">${k}</button>`).join('')}</div></div>
         <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => (g.key !== 'sfw' && !g.items.length && !ADM.on ? '' : `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`)).join('')}</div>
         ${ADM.on && !isH && !fromTrash ? (w.id ? `<div class="admbar" id="admbar"><button class="btn jua" type="button" data-aup style="border:0;padding:8px 14px;font-size:15px">＋ 그림 올리기</button><span class="muted">지금 고른 분류(전체면 SFW)에 올라가요 · 여기로 끌어 놓아도 돼요 · 1~2분 뒤 사이트에 반영돼요</span><input type="file" id="aupfile" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden><span id="admmsg" class="${ADM.err ? 'err' : ''}">${esc(ADM.msg || '')}</span>${ADM.token ? '' : '<span class="err" style="width:100%">⚠️ 깃허브 열쇠(GITHUB_TOKEN)가 아직 없어서 바꿀 수 없어요.</span>'}</div>` : '<p class="muted" style="margin:0">⚠️ 이 캐릭터는 시트에 에셋id가 없어서 그림을 올릴 수 없어요. 시트에 에셋id를 먼저 적어 주세요.</p>') : ''}
@@ -793,6 +793,11 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     admRerender();
   }
   sheet.addEventListener('click', async e => {
+    if (e.target.closest('[data-admlogout]')) {
+      ADM.on = false; ADM.pw = ''; ADM.token = false; ADM.msg = ''; ADM.err = false;
+      try { sessionStorage.removeItem('wr-admin'); } catch (err) {} if (typeof ask === 'object') { ask.admin = ''; ask.isAdmin = false; }
+      route(); return;
+    }
     if (e.target.closest('[data-admlogin]')) {
       const pw = prompt('관리자 비밀번호 (ASK 관리자와 같아요)'); if (!pw) return;
       ADM.pw = pw.trim(); if (await admCheck(false)) route(); return;

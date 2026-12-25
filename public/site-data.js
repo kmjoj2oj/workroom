@@ -65,7 +65,7 @@ window.SITE = {
     'ppl-safari': 'sfw/001.webp',
     'ryudohui': 'sfw/001.webp',
     'ryujaeho': 'sfw/001.webp',
-    'seongchan': 'sfw/025.webp',
+    'seongchan': 'sfw/005.webp',
     'teo': 'sfw/001.webp',
     'yangjihan': 'sfw/001.webp',
     'yeonsinu': 'sfw/001.webp',

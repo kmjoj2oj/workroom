@@ -69,7 +69,7 @@ window.SITE = {
     'teo': 'sfw/001.webp',
     'yangjihan': 'sfw/001.webp',
     'yeonsinu': 'sfw/001.webp',
-    'yudojin': 'sfw/014.webp',
+    'yudojin': 'sfw/004.webp',
     'yuhaeon': 'sfw/018.webp',
     'yuu': 'sfw/001.webp',
   },

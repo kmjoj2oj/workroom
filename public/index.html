@@ -286,7 +286,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   const ASSETS = window.ASSETS || {};
   // 에셋은 두 갈래: SFW (img/c/id/sfw/) · 이벤트 (img/c/id/event/). NSFW 는 사이트에 안 올리고 포스타입으로 연결해요.
   // site-data.js 의 extra: ['img/파일.webp'] 는 SFW 뒤에 붙어요.
-  const CATS = [['sfw', 'SFW'], ['event', '이벤트'], ['side', '주변인물']]; // 주변인물은 그림이 있을 때만 탭이 보여요
+  const CATS = [['sfw', 'SFW'], ['event', '이벤트'], ['xmas', '크리스마스'], ['side', '주변인물']]; // SFW 말고는 그림이 있을 때만 탭이 보여요
   [...SITE.characters, ...(SITE.hidden || [])].forEach(c => {
     const a = (c.id && ASSETS[c.id]) || {};
     c.groups = CATS.map(([k, label]) => {
@@ -481,10 +481,10 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     } catch (e) { if (!silent) alert('서버에 연결하지 못했어요.'); return false; }
   }
   admCheck(true).then(ok => { if (ok && /^(work-|hidden)/.test(location.hash.slice(1))) route(); });
-  const assetPath = it => { const m = it && typeof it === 'object' && !it.pending && String(it.full || '').match(/^img\/c\/([a-z0-9_-]+)\/(sfw|event|side)\/([^/?#]+)$/i); return m ? { id: m[1], cat: m[2], file: m[3] } : null; };
+  const assetPath = it => { const m = it && typeof it === 'object' && !it.pending && String(it.full || '').match(/^img\/c\/([a-z0-9_-]+)\/(sfw|event|xmas|side)\/([^/?#]+)$/i); return m ? { id: m[1], cat: m[2], file: m[3] } : null; };
   function admOps(it) {
     const a = assetPath(it); if (!a) return '';
-    const opts = [['sfw', 'SFW'], ['event', '이벤트'], ['side', '주변인물']].map(([k, n]) => `<option value="${k}"${k === a.cat ? ' selected' : ''}>${k === a.cat ? '📂 ' : '→ '}${n}</option>`).join('');
+    const opts = CATS.map(([k, n]) => `<option value="${k}"${k === a.cat ? ' selected' : ''}>${k === a.cat ? '📂 ' : '→ '}${n}</option>`).join('');
     return `<div class="aops"><button type="button" data-acover="${esc(it.full)}" title="대표 그림으로">⭐ 대표</button><select data-amove="${esc(it.full)}" aria-label="분류 옮기기">${opts}</select><button type="button" data-aframe="${esc(it.full)}" title="액자에 걸기">🖼</button><button type="button" data-adel="${esc(it.full)}" title="지우기">🗑</button></div>`;
   }
   function tiles(list, from, to) {
@@ -523,7 +523,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px;--cols:${colsNow()}">
         <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}${isH || fromTrash ? '' : ADM.on ? '<span class="muted" style="font-size:13px">🔓 관리 중</span>' : '<button class="small" type="button" data-admlogin title="관리자">🔑</button>'}</div>
           <div class="colpick jua" role="group" aria-label="한 줄에 몇 장씩 볼까요"><span class="muted">한 줄에</span>${[1, 2, 3, 4].map(k => `<button type="button" data-cols="${k}" aria-pressed="${k === colsNow()}">${k}</button>`).join('')}</div></div>
-        <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => (g.key === 'side' && !g.items.length && !ADM.on ? '' : `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`)).join('')}</div>
+        <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => (g.key !== 'sfw' && !g.items.length && !ADM.on ? '' : `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`)).join('')}</div>
         ${ADM.on && !isH && !fromTrash ? (w.id ? `<div class="admbar" id="admbar"><button class="btn jua" type="button" data-aup style="border:0;padding:8px 14px;font-size:15px">＋ 그림 올리기</button><span class="muted">지금 고른 분류(전체면 SFW)에 올라가요 · 여기로 끌어 놓아도 돼요 · 1~2분 뒤 사이트에 반영돼요</span><input type="file" id="aupfile" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden><span id="admmsg" class="${ADM.err ? 'err' : ''}">${esc(ADM.msg || '')}</span>${ADM.token ? '' : '<span class="err" style="width:100%">⚠️ 깃허브 열쇠(GITHUB_TOKEN)가 아직 없어서 바꿀 수 없어요.</span>'}</div>` : '<p class="muted" style="margin:0">⚠️ 이 캐릭터는 시트에 에셋id가 없어서 그림을 올릴 수 없어요. 시트에 에셋id를 먼저 적어 주세요.</p>') : ''}
         <div class="masonry" id="mas"></div>
         <div id="more" class="muted" style="text-align:center">${n > 12 ? '더 불러오는 중…' : ''}</div>
@@ -952,7 +952,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   let lbTicket = 0;
   // 저장할 때 파일 이름: img/c/gujaegyeom/003.webp → 구재겸-003.webp
   function dlName(src) {
-    const m = decodeURIComponent(String(src)).match(/img\/c\/([^/]+)\/(?:(?:sfw|event)\/)?(?:t\/)?([^/?#]+)$/);
+    const m = decodeURIComponent(String(src)).match(/img\/c\/([^/]+)\/(?:(?:sfw|event|xmas|side)\/)?(?:t\/)?([^/?#]+)$/);
     if (m) { const c = [...SITE.characters, ...(SITE.hidden || [])].find(x => x.id === m[1]); return ((c ? c.name : m[1]) + '-' + m[2]).replace(/[\\/:*?"<>|]/g, '_'); }
     if (/\/api\/asks\/img/.test(src)) return 'ask-' + (src.split('id=')[1] || 'image').slice(0, 8) + '.webp';
     return decodeURIComponent(String(src).split('/').pop().split('?')[0]) || 'image.webp';

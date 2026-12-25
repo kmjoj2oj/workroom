@@ -17,7 +17,7 @@ import sharp from 'sharp';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const BASE = path.join(ROOT, 'public/img/c');
 const OUT = path.join(ROOT, 'public/assets-data.js');
-const CATS = ['sfw', 'event', 'side']; // side = 주변인물
+const CATS = ['sfw', 'event', 'xmas', 'side']; // side = 주변인물
 const IMG = /\.(png|jpe?g|webp|avif|gif|bmp|tiff?)$/i;
 const FULL = 1280, THUMB = 420;
 

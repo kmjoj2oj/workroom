@@ -409,7 +409,7 @@ async function uAdmin(request, env, url) {
 
 
 // ----- 작업실 관리자: 캐릭터 에셋 올리기 · 지우기 · 분류 옮기기 · 대표 그림 (커밋 하나로) -----
-const C_PATH = /^public\/img\/c\/[a-z0-9_-]{1,40}\/(sfw|event|side)\/[^/<>:"|?*\\]{1,120}\.(png|jpe?g|webp|gif)$/i;
+const C_PATH = /^public\/img\/c\/[a-z0-9_-]{1,40}\/(sfw|event|xmas|side)\/[^/<>:"|?*\\]{1,120}\.(png|jpe?g|webp|gif)$/i;
 const okAdminPath = p => typeof p === 'string' && !p.includes('..') && !/\/\./.test(p) && (C_PATH.test(p) || /^public\/u\/[^<>:"|?*\\]{1,400}\.(png|jpe?g|webp|gif)$/i.test(p)
   || /^public\/img\/hidden\/[a-z0-9_-]{1,40}\.webp$/.test(p) || /^public\/img\/frame-[a-z0-9_-]{1,60}\.(png|jpe?g|webp)$/.test(p));
 const okImgRef = v => typeof v === 'string' && /^img\/[^'"\\\n<>]{1,200}$/.test(v) && !v.includes('..');
@@ -423,7 +423,7 @@ async function adminCommit(request, env) {
   for (const a of add) if (!okAdminPath(a.path) || typeof a.b64 !== 'string') return json({ error: '올릴 수 없는 경로예요: ' + a.path }, 400);
   for (const d of del) if (!okAdminPath(d)) return json({ error: '지울 수 없는 경로예요: ' + d }, 400);
   for (const m of move) if (!Array.isArray(m) || !okAdminPath(m[0]) || !okAdminPath(m[1])) return json({ error: '옮길 수 없는 경로예요.' }, 400);
-  const cover = b.cover && /^[a-z0-9_-]{1,40}$/.test(b.cover.id) && /^(sfw|event|side)\/[^'\\/\n]{1,120}$/.test(b.cover.file) ? b.cover : null;
+  const cover = b.cover && /^[a-z0-9_-]{1,40}$/.test(b.cover.id) && /^(sfw|event|xmas|side)\/[^'\\/\n]{1,120}$/.test(b.cover.file) ? b.cover : null;
   // 액자 (site-data.js frames / shelfFrames 의 i 번째) · 미공개 썸네일 (hidden 의 id 줄 image)
   const setFrame = b.setFrame && ['frames', 'shelfFrames'].includes(b.setFrame.list) && Number.isInteger(b.setFrame.i) && b.setFrame.i >= 0 && b.setFrame.i < 30 && okImgRef(b.setFrame.value) ? b.setFrame : null;
   if (b.setFrame && !setFrame) return json({ error: '액자 그림 주소가 올바르지 않아요.' }, 400);

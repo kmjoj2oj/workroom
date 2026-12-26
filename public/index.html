@@ -119,6 +119,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
   <div class="sub on" id="pubSub"></div>
   <button class="mi" type="button" data-go="hidden">미공개 캐릭터<span aria-hidden="true">›</span></button>
   <button class="mi" type="button" data-go="ask">ASK<span aria-hidden="true">›</span></button>
+  <button class="mi" type="button" id="admMenu" data-admmenu style="margin-top:18px;font-size:16px;opacity:.75">관리자 로그인<span aria-hidden="true">🔑</span></button>
 </nav>
 <div class="bubble jua" id="b-cat">지금 작업 중이야</div>
 <div class="bubble jua" id="b-bun">냥!</div>
@@ -351,7 +352,8 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     const t = e.target.closest('[data-toggle]');
     if (t) { const on = t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', String(on)); document.getElementById(t.dataset.toggle).classList.toggle('on', on); return; }
     const g = e.target.closest('[data-go]');
-    if (g) { openMenu(false); location.hash = g.dataset.go; }
+    if (g) { openMenu(false); location.hash = g.dataset.go; return; }
+    if (e.target.closest('[data-admmenu]')) { openMenu(false); if (ADM.on) admLogout(); else admLogin(); }
   });
 
   const sheet = document.getElementById('sheet');
@@ -402,7 +404,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   function hiddenView() {
     return `<div class="panel">
       <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button>
-      <h2 class="jua">미공개 캐릭터</h2><span class="muted">${hidden.length}명</span>${ADM.on ? '<button class="small" type="button" data-admlogout title="관리자 모드 끄기">🔓 관리 끄기</button>' : '<button class="small" type="button" data-admlogin title="관리자">🔑</button>'}</div>
+      <h2 class="jua">미공개 캐릭터</h2><span class="muted">${hidden.length}명</span>${ADM.on ? '<span class="muted" style="font-size:13px">🔓 관리 중</span>' : ''}</div>
       <div class="frames">${hidden.map((h, i) => `<figure class="frame${safeUrl(h.image) ? ' go' : ''}"${safeUrl(h.image) ? ` data-zoom="${esc(safeUrl(h.image))}" role="button" tabindex="0" aria-label="${esc(h.name)} 그림 크게 보기"` : ''} style="margin:0;transform:rotate(${[-1.2, 0.8, -0.4, 1.1][i % 4]}deg)">
         <div class="wood"><div class="matte">${pic(h.image, tints[i % tints.length], '그림 자리', '4/5').replace('class="ph"', 'class="art ph"')}</div></div>
         <figcaption class="tag"><b class="jua">${esc(h.name)}</b>${esc(h.memo)}${ADM.on && h.id ? `<br><button class="small" type="button" data-hidup="${esc(h.id)}" style="margin-top:6px">📤 사진 바꾸기</button>` : ''}</figcaption></figure>`).join('')}</div>
@@ -469,18 +471,35 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   }
   // ----- 관리자 모드 (ASK 관리자 비밀번호와 같아요). 그림 올리기·지우기·분류 옮기기·대표 정하기 -----
   const ADM = { on: false, pw: '' };
-  try { ADM.pw = sessionStorage.getItem('wr-admin') || ''; } catch (e) {}
+  // 로그인은 메뉴 맨 아래 한 곳에서만. 한 번 들어가면 에셋·미공개·ASK·링크 보관함이 다 관리자 모드가 돼요 (이 브라우저에서 로그아웃할 때까지)
+  const admStore = {
+    get() { try { return localStorage.getItem('wr-admin') || sessionStorage.getItem('wr-admin') || ''; } catch (e) { return ''; } },
+    set(v) { try { localStorage.setItem('wr-admin', v); } catch (e) {} },
+    del() { try { localStorage.removeItem('wr-admin'); sessionStorage.removeItem('wr-admin'); sessionStorage.removeItem('u-pw'); } catch (e) {} },
+  };
+  ADM.pw = admStore.get();
+  const admMenuSync = () => { const b = document.getElementById('admMenu'); if (b) b.innerHTML = ADM.on ? '관리자 로그아웃<span aria-hidden="true">🔓</span>' : '관리자 로그인<span aria-hidden="true">🔑</span>'; };
   const admApi = (path, body) => fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-password': encodeURIComponent(ADM.pw) }, body: body ? JSON.stringify(body) : undefined });
   async function admCheck(silent) {
     if (!ADM.pw) return false;
     try {
       const r = await admApi('u/check'), j = await r.json().catch(() => ({}));
-      if (!r.ok) { ADM.on = false; ADM.pw = ''; try { sessionStorage.removeItem('wr-admin'); } catch (e) {} if (!silent) alert(j.error || '들어가지 못했어요.'); return false; }
-      ADM.on = true; ADM.token = !!j.token; try { sessionStorage.setItem('wr-admin', ADM.pw); } catch (e) {} if (typeof ask === 'object') ask.admin = ADM.pw;
+      if (!r.ok) { ADM.on = false; ADM.pw = ''; admStore.del(); admMenuSync(); if (!silent) alert(j.error || '들어가지 못했어요.'); return false; }
+      ADM.on = true; ADM.token = !!j.token; admStore.set(ADM.pw); admMenuSync(); if (typeof ask === 'object') ask.admin = ADM.pw;
       return true;
     } catch (e) { if (!silent) alert('서버에 연결하지 못했어요.'); return false; }
   }
-  admCheck(true).then(ok => { if (ok && /^(work-|hidden)/.test(location.hash.slice(1))) route(); });
+  admCheck(true).then(ok => { if (ok && /^(work-|hidden|ask)/.test(location.hash.slice(1))) route(); });
+  async function admLogin() {
+    const pw = prompt('관리자 비밀번호'); if (!pw) return;
+    ADM.pw = pw.trim(); if (await admCheck(false)) admRefresh();
+  }
+  function admLogout() {
+    ADM.on = false; ADM.pw = ''; ADM.token = false; ADM.msg = ''; ADM.err = false; admStore.del(); admMenuSync();
+    if (typeof ask === 'object') { ask.admin = ''; ask.isAdmin = false; }
+    admRefresh();
+  }
+  function admRefresh() { route(); if (location.hash.slice(1) === 'ask' && typeof loadAsks === 'function') loadAsks(); }
   const assetPath = it => { const m = it && typeof it === 'object' && !it.pending && String(it.full || '').match(/^img\/c\/([a-z0-9_-]+)\/(sfw|event|xmas|side)\/([^/?#]+)$/i); return m ? { id: m[1], cat: m[2], file: m[3] } : null; };
   function admOps(it) {
     const a = assetPath(it); if (!a) return '';
@@ -521,7 +540,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         ${w.intro ? `<p class="intro">${esc(w.intro)}</p>` : ''}
         <div class="row" style="justify-content:space-between">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : '<span></span>'}${fromTrash || !safeUrl(w.postype) ? '' : `<a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype))}" target="_blank" rel="noopener" title="포스타입에서 성인인증 후 볼 수 있어요">NSFW는 여기로 →</a>`}</div></div></div>
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px;--cols:${colsNow()}">
-        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}${isH || fromTrash ? '' : ADM.on ? '<button class="small" type="button" data-admlogout title="관리자 모드 끄기">🔓 관리 끄기</button>' : '<button class="small" type="button" data-admlogin title="관리자">🔑</button>'}</div>
+        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}${isH || fromTrash ? '' : ADM.on ? '<span class="muted" style="font-size:13px">🔓 관리 중</span>' : ''}</div>
           <div class="colpick jua" role="group" aria-label="한 줄에 몇 장씩 볼까요"><span class="muted">한 줄에</span>${[1, 2, 3, 4].map(k => `<button type="button" data-cols="${k}" aria-pressed="${k === colsNow()}">${k}</button>`).join('')}</div></div>
         <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => (g.key !== 'sfw' && !g.items.length && !ADM.on ? '' : `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`)).join('')}</div>
         ${ADM.on && !isH && !fromTrash ? (w.id ? `<div class="admbar" id="admbar"><button class="btn jua" type="button" data-aup style="border:0;padding:8px 14px;font-size:15px">＋ 그림 올리기</button><span class="muted">지금 고른 분류(전체면 SFW)에 올라가요 · 여기로 끌어 놓아도 돼요 · 1~2분 뒤 사이트에 반영돼요</span><input type="file" id="aupfile" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden><span id="admmsg" class="${ADM.err ? 'err' : ''}">${esc(ADM.msg || '')}</span>${ADM.token ? '' : '<span class="err" style="width:100%">⚠️ 깃허브 열쇠(GITHUB_TOKEN)가 아직 없어서 바꿀 수 없어요.</span>'}</div>` : '<p class="muted" style="margin:0">⚠️ 이 캐릭터는 시트에 에셋id가 없어서 그림을 올릴 수 없어요. 시트에 에셋id를 먼저 적어 주세요.</p>') : ''}
@@ -532,14 +551,14 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
   }
 
   // ---------- ASK board (Cloudflare Pages Functions + D1) ----------
-  const ask = { pend: {}, gone: {}, busy: false, posts: [], open: new Set(), unlocked: {}, pwErr: {}, pwById: {}, actErr: {}, editing: null, deleting: null, writing: false, status: '불러오는 중…', msg: '', adminMsg: '', showAdmin: false, admin: '' };
-  try { ask.admin = sessionStorage.getItem('wr-admin') || ''; } catch (e) {}
+  const ask = { pend: {}, gone: {}, busy: false, posts: [], open: new Set(), unlocked: {}, pwErr: {}, pwById: {}, actErr: {}, editing: null, deleting: null, writing: false, status: '불러오는 중…', msg: '', adminMsg: '', admin: '' };
+  ask.admin = ADM.pw;
   const fmt = t => { const d = new Date(t); return (d.getMonth() + 1) + '.' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const api = (path, opt = {}) => fetch('/api/' + path, Object.assign({}, opt, { headers: Object.assign({ 'content-type': 'application/json' }, ask.admin ? { 'x-admin-password': encodeURIComponent(ask.admin.trim()) } : {}, opt.headers || {}) }));
   async function loadAsks() {
     try {
       const r = await api('asks');
-      if (r.status === 401) { const j = await r.json().catch(() => ({})); ask.admin = ''; try { sessionStorage.removeItem('wr-admin'); } catch (e) {} ask.adminMsg = j.unset ? '서버에 관리자 비밀번호가 아직 없어요. Cloudflare에서 ADMIN_PASSWORD 를 (Secret 으로) 넣어 주세요.' : '관리자 비밀번호가 맞지 않아요.'; return loadAsks(); }
+      if (r.status === 401) { const j = await r.json().catch(() => ({})); ask.admin = ''; ADM.on = false; ADM.pw = ''; admStore.del(); admMenuSync(); ask.adminMsg = j.unset ? '서버에 관리자 비밀번호가 아직 없어요. Cloudflare에서 ADMIN_PASSWORD 를 (Secret 으로) 넣어 주세요.' : '관리자 비밀번호가 맞지 않아요.'; return loadAsks(); }
       if (!r.ok) throw 0;
       const j = await r.json();
       ask.posts = j.posts; ask.isAdmin = j.admin;
@@ -631,18 +650,13 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       ${ask.msg ? `<p class="err">${esc(ask.msg)}</p>` : ''}
       <div class="row"><button class="btn jua" type="submit" style="border:0">올리기</button><button class="small" type="button" data-cancel>취소</button></div>
     </form>` : '';
-    const adminBox = ask.showAdmin ? `<div class="admin">
-      <b class="jua" style="font-size:18px">관리자</b>
-      ${ask.isAdmin ? '<p class="muted" style="margin:0">관리자로 보는 중이에요. 모든 비밀글이 열려 있고, 글마다 답글을 달 수 있어요.</p><div class="row"><button class="small" type="button" data-logout>관리자 나가기</button></div>'
-        : '<div class="pwrow"><input type="password" id="adminPw" placeholder="관리자 비밀번호" aria-label="관리자 비밀번호"><button class="small" type="button" data-login>들어가기</button></div>'}
-      ${ask.adminMsg ? `<p class="err">${esc(ask.adminMsg)}</p>` : ''}
-    </div>` : '';
+    const adminBox = ask.adminMsg ? `<p class="err">${esc(ask.adminMsg)}</p>` : '';
     return `<div class="panel">
       <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button><h2 class="jua">ASK</h2><span class="muted">궁금한 걸 남겨 주세요</span>
       <span style="flex:1"></span>${ask.writing ? '' : '<button class="btn jua" type="button" data-write style="border:0">글쓰기</button>'}</div>
       ${form}
       <div class="asklist">${list || `<p class="muted" style="padding:16px 6px;margin:0">${esc(ask.status)}</p>`}</div>
-      <div class="row" style="justify-content:space-between"><p class="sample">글을 쓸 때 정한 비밀번호로 직접 수정·삭제할 수 있어요. 비공개 글은 작성자와 작업실 주인만 볼 수 있어요.</p><button class="small" type="button" data-admin>${ask.showAdmin ? '관리자 닫기' : '관리자'}</button></div>
+      <div class="row" style="justify-content:space-between"><p class="sample">글을 쓸 때 정한 비밀번호로 직접 수정·삭제할 수 있어요. 비공개 글은 작성자와 작업실 주인만 볼 수 있어요.</p></div>
       ${adminBox}
     </div>`;
   }
@@ -793,15 +807,6 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     admRerender();
   }
   sheet.addEventListener('click', async e => {
-    if (e.target.closest('[data-admlogout]')) {
-      ADM.on = false; ADM.pw = ''; ADM.token = false; ADM.msg = ''; ADM.err = false;
-      try { sessionStorage.removeItem('wr-admin'); } catch (err) {} if (typeof ask === 'object') { ask.admin = ''; ask.isAdmin = false; }
-      route(); return;
-    }
-    if (e.target.closest('[data-admlogin]')) {
-      const pw = prompt('관리자 비밀번호 (ASK 관리자와 같아요)'); if (!pw) return;
-      ADM.pw = pw.trim(); if (await admCheck(false)) route(); return;
-    }
     const hu = e.target.closest('[data-hidup]');
     if (hu && ADM.on) { e.stopPropagation(); const f = document.getElementById('hidfile'); if (f) { f.dataset.id = hu.dataset.hidup; f.click(); } return; }
     if (e.target.closest('[data-aup]')) { const f = document.getElementById('aupfile'); if (f) f.click(); return; }
@@ -842,7 +847,6 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     }
     if (e.target.closest('[data-write]')) { ask.writing = true; ask.msg = ''; renderAsk(); return; }
     if (e.target.closest('[data-cancel]')) { ask.writing = false; renderAsk(); return; }
-    if (e.target.closest('[data-admin]')) { ask.showAdmin = !ask.showAdmin; ask.adminMsg = ''; renderAsk(); return; }
     const t = e.target.closest('[data-toggle-ask]');
     if (t) { const id = t.dataset.toggleAsk; ask.open.has(id) ? ask.open.delete(id) : ask.open.add(id); renderAsk(); return; }
     const u = e.target.closest('[data-unlock]');
@@ -890,12 +894,6 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       else { ask.actErr['r-' + id] = (await r.json().catch(() => ({}))).error || '저장하지 못했어요.'; renderAsk(); }
       return;
     }
-    if (e.target.closest('[data-login]')) {
-      ask.admin = document.getElementById('adminPw').value; ask.adminMsg = '';
-      try { sessionStorage.setItem('wr-admin', ask.admin); } catch (err) {}
-      loadAsks(); return;
-    }
-    if (e.target.closest('[data-logout]')) { ask.admin = ''; ask.isAdmin = false; try { sessionStorage.removeItem('wr-admin'); } catch (err) {} loadAsks(); return; }
     if (e.target === sheet) location.hash = '';
   });
 

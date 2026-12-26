@@ -69,8 +69,7 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
 </head>
 <body>
 <main>
-  <header><a class="back" href="/">← 작업실로</a><h1 class="jua">링크 보관함</h1><button class="adm" type="button" id="admBtn">🔑 관리</button></header>
-  <form id="login" hidden><input id="pw" type="password" placeholder="관리자 비밀번호 (ASK 와 같아요)" autocomplete="current-password" aria-label="관리자 비밀번호"><button class="btn2" type="submit">들어가기</button></form>
+  <header><a class="back" href="/">← 작업실로</a><h1 class="jua">링크 보관함</h1><span class="adm on" id="admBtn" hidden>🔓 관리 중</span></header>
   <p class="help">깃허브 <code>public/u/폴더이름/</code>에 그림을 올리면 1~2분 뒤 여기 생겨요. <b>링크 복사</b>를 눌러 크랙 소개글 같은 곳에 붙여 넣으면 돼요. 올릴 때 사진 정보(NAI 프롬프트 등)는 자동으로 지워져요.</p>
   <div class="bar"><input id="q" type="search" placeholder="모든 폴더에서 파일 이름 찾기" aria-label="파일 이름으로 찾기"></div>
   <nav class="crumb jua" id="crumb" aria-label="현재 폴더"></nav>
@@ -97,7 +96,9 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
   const curDir = () => decodeURIComponent((location.hash.replace(/^#\/?/, '') || '')).replace(/\/+$/, '');
   const go = d => { location.hash = d ? '#/' + d.split('/').map(encodeURIComponent).join('/') : '#/'; };
   // ----- 관리 모드 (비밀번호는 이 탭에서만 기억해요) -----
-  let pw = sessionStorage.getItem('u-pw') || '', admin = false;
+  // 관리자 로그인은 작업실 메뉴(☰ 맨 아래)에서 해요. 거기서 들어가면 여기도 자동으로 관리자 모드가 돼요
+  let pw = '', admin = false;
+  try { pw = localStorage.getItem('wr-admin') || sessionStorage.getItem('wr-admin') || ''; } catch (e) {}
   const gone = new Set(JSON.parse(sessionStorage.getItem('u-gone') || '[]'));
   const pending = []; // 방금 올려서 아직 배포 전인 그림
   // 방금 바꾼 이름은 배포가 끝날 때까지 이 탭에서 바뀐 이름으로 보여 줘요
@@ -166,21 +167,16 @@ h2 small{font-size:13px;color:var(--soft);font-family:'Gowun Dodum',sans-serif}
   document.addEventListener('keydown', e => { if (e.key === 'Escape') zoom.hidden = true; });
   const msg = document.getElementById('msg'), say = (t, err) => { msg.textContent = t; msg.className = err ? 'err' : ''; };
   const api = (path, opts = {}) => fetch('/api/u/' + path, { method: 'POST', ...opts, headers: { 'x-admin-password': encodeURIComponent(pw), ...(opts.headers || {}) } });
-  const admBtn = document.getElementById('admBtn'), login = document.getElementById('login');
-  async function enter(silent) {
+  const admBtn = document.getElementById('admBtn');
+  async function enter() {
     try {
       const r = await api('check'), j = await r.json().catch(() => ({}));
-      if (!r.ok) { if (!silent) say(j.error || '들어가지 못했어요.', true); pw = ''; sessionStorage.removeItem('u-pw'); return; }
-      admin = true; sessionStorage.setItem('u-pw', pw); login.hidden = true; admBtn.textContent = '🔓 관리 중 (나가기)'; admBtn.classList.add('on');
+      if (!r.ok) { pw = ''; return; }
+      admin = true; admBtn.hidden = false;
       say(j.token ? '' : '⚠️ 깃허브 열쇠(GITHUB_TOKEN)가 아직 없어서 올리기/지우기를 할 수 없어요.', !j.token);
       draw();
-    } catch (e) { if (!silent) say('서버에 연결하지 못했어요.', true); }
+    } catch (e) {}
   }
-  admBtn.addEventListener('click', () => {
-    if (admin) { admin = false; pw = ''; sessionStorage.removeItem('u-pw'); admBtn.textContent = '🔑 관리'; admBtn.classList.remove('on'); say(''); draw(); return; }
-    login.hidden = !login.hidden; if (!login.hidden) document.getElementById('pw').focus();
-  });
-  login.addEventListener('submit', e => { e.preventDefault(); pw = document.getElementById('pw').value.trim(); if (pw) enter(false); });
   if (pw) enter(true);
   // 올리기
   const fileIn = document.getElementById('file'), tools = document.getElementById('tools');

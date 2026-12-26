@@ -413,6 +413,23 @@ const C_PATH = /^public\/img\/c\/[a-z0-9_-]{1,40}\/(sfw|event|xmas|side)\/[^/<>:
 const okAdminPath = p => typeof p === 'string' && !p.includes('..') && !/\/\./.test(p) && (C_PATH.test(p) || /^public\/u\/[^<>:"|?*\\]{1,400}\.(png|jpe?g|webp|gif)$/i.test(p)
   || /^public\/img\/hidden\/[a-z0-9_-]{1,40}\.webp$/.test(p) || /^public\/img\/frame-[a-z0-9_-]{1,60}\.(png|jpe?g|webp)$/.test(p));
 const okImgRef = v => typeof v === 'string' && /^img\/[^'"\\\n<>]{1,200}$/.test(v) && !v.includes('..');
+// 관리자 모드에서 캐릭터 추가·정보 고치기. site-data.js 의 siteChars 표에 한 줄씩 들어가요
+function cleanChar(c) {
+  if (!c || typeof c !== 'object') return '캐릭터 정보를 읽지 못했어요.';
+  const id = String(c.id || '');
+  if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(id)) return '폴더 이름은 영어 소문자·숫자·-·_ 로 2~40자여야 해요.';
+  const o = { id }, str = (k, max) => { if (c[k] === undefined) return true; const v = String(c[k]).replace(/\r/g, '').trim(); if (v.length > max) return false; o[k] = v; return true; };
+  if (!str('platform', 20) || !str('name', 80) || !str('intro', 400) || !str('date', 10) || !str('link', 500) || !str('postype', 500)) return '글자가 너무 길어요.';
+  if (o.date && !/^\d{4}\.\d{2}\.\d{2}$/.test(o.date)) return '공개일은 2026.12.26 처럼 적어 주세요.';
+  for (const k of ['link', 'postype']) if (o[k] && !/^https:\/\/[^\s"'<>\\]+$/.test(o[k])) return (k === 'link' ? '대화 링크' : '포스타입 링크') + '는 https:// 로 시작하는 주소여야 해요.';
+  if (c.tags !== undefined) {
+    if (!Array.isArray(c.tags) || c.tags.length > 12) return '태그를 읽지 못했어요.';
+    o.tags = c.tags.map(t => String(t).trim()).filter(Boolean).slice(0, 12);
+    if (o.tags.some(t => t.length > 20)) return '태그가 너무 길어요.';
+  }
+  return o;
+}
+
 async function adminCommit(request, env) {
   const st = adminState(request, env);
   if (st !== 'ok') return json({ error: st === 'unset' ? '관리자 비밀번호가 아직 설정되지 않았어요.' : '관리자 비밀번호가 맞지 않아요.' }, 401);
@@ -428,6 +445,8 @@ async function adminCommit(request, env) {
   const setFrame = b.setFrame && ['frames', 'shelfFrames'].includes(b.setFrame.list) && Number.isInteger(b.setFrame.i) && b.setFrame.i >= 0 && b.setFrame.i < 30 && okImgRef(b.setFrame.value) ? b.setFrame : null;
   if (b.setFrame && !setFrame) return json({ error: '액자 그림 주소가 올바르지 않아요.' }, 400);
   const hiddenImg = b.hiddenImage && /^[a-z0-9_-]{1,40}$/.test(b.hiddenImage.id) && okImgRef(b.hiddenImage.image) ? b.hiddenImage : null;
+  const chr = b.char ? cleanChar(b.char) : null;
+  if (typeof chr === 'string') return json({ error: chr }, 400);
   const repo = env.GITHUB_REPO || 'kmjoj2oj/workroom', H = { authorization: 'Bearer ' + env.GITHUB_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'workroom-admin', 'x-github-api-version': '2022-11-28', 'content-type': 'application/json' };
   const g = async (m, path, body) => { const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, { method: m, headers: H, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => ({})) }; };
   const ref = await g('GET', 'git/ref/heads/main');
@@ -461,7 +480,7 @@ async function adminCommit(request, env) {
     if (bl.status >= 300) return json({ error: '깃허브에 올리지 못했어요 (' + bl.status + ').' }, 502);
     entries.push({ path: a.path, mode: '100644', type: 'blob', sha: bl.data.sha });
   }
-  if (cover || setFrame || hiddenImg) {
+  if (cover || setFrame || hiddenImg || chr) {
     const sd = byPath.get('public/site-data.js'), blob = sd && await g('GET', 'git/blobs/' + sd.sha);
     if (!blob || blob.status !== 200) return json({ error: 'site-data.js 를 읽지 못했어요.' }, 502);
     let text = new TextDecoder().decode(Uint8Array.from(atob(blob.data.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
@@ -492,6 +511,22 @@ async function adminCommit(request, env) {
       const re = new RegExp(`(\\{[^{}\\n]*id: '${hiddenImg.id}'[^{}\\n]*image: ')[^']*(')`);
       if (!re.test(text)) return json({ error: '미공개 캐릭터를 찾지 못했어요: ' + hiddenImg.id }, 404);
       text = text.replace(re, `$1${hiddenImg.image}$2`);
+    }
+    if (chr) {
+      if (chr.platform && !text.includes(`name: '${chr.platform}'`)) return json({ error: '플랫폼을 찾지 못했어요: ' + chr.platform }, 400);
+      let start = text.indexOf('\n  siteChars: {');
+      if (start < 0) {
+        const at = text.indexOf('\n  platforms: ['); if (at < 0) return json({ error: 'site-data.js 모양이 달라서 넣지 못했어요.' }, 500);
+        text = text.slice(0, at) + '\n  // 관리자 모드에서 추가하거나 고친 캐릭터 (시트보다 먼저 적용돼요)\n  siteChars: {\n  },' + text.slice(at);
+        start = text.indexOf('\n  siteChars: {');
+      }
+      const end = text.indexOf('\n  },', start); let body = text.slice(start, end);
+      // 이미 있는 줄이면 보낸 칸만 덮어써요
+      const { id, ...rest } = chr, re = new RegExp(`\\n    "${id}": (.*),`), had = body.match(re);
+      let merged = rest; if (had) { try { merged = Object.assign(JSON.parse(had[1]), rest); } catch (e) {} }
+      const line = `\n    ${JSON.stringify(id)}: ${JSON.stringify(merged)},`;
+      body = had ? body.replace(re, () => line) : body + line;
+      text = text.slice(0, start) + body + text.slice(end);
     }
     entries.push({ path: 'public/site-data.js', mode: '100644', type: 'blob', content: text });
   }

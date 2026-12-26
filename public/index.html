@@ -125,6 +125,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #ffd58a;outline-offset:2p
 <div class="bubble jua" id="b-bun">냥!</div>
 
 <style>
+#sheet .charform{display:flex;flex-direction:column;gap:12px;max-width:640px}
+#sheet .charform label{display:flex;flex-direction:column;gap:5px;font-weight:600}
+#sheet .charform input,#sheet .charform select,#sheet .charform textarea{border:2px solid var(--line);border-radius:12px;padding:9px 12px;font:inherit;background:#fff;color:var(--ink)}
 #lightbox{position:fixed;inset:0;z-index:7;background:rgba(17,13,22,.82);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
 #lightbox[hidden]{display:none}
 #lightbox .lbpath{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);border:0;border-radius:999px;background:rgba(255,247,236,.92);color:#5c4334;font:13px/1.2 ui-monospace,Menlo,Consolas,monospace;padding:7px 14px;cursor:pointer;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
@@ -273,6 +276,18 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     }
     SITE.characters = list;
   }
+  // 관리자 모드에서 추가하거나 고친 캐릭터 (site-data.js 의 siteChars). 적힌 칸은 시트보다 먼저예요
+  {
+    const SC = SITE.siteChars || {}, KEYS = ['name', 'date', 'intro', 'link', 'postype', 'tags'];
+    for (const id of Object.keys(SC)) {
+      const s = SC[id]; if (!s || typeof s !== 'object') continue;
+      const pick = {}; KEYS.forEach(k => { const v = s[k]; if (v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)) pick[k] = v; });
+      const okP = s.platform && SITE.platforms.some(p => p.name === s.platform);
+      const c = SITE.characters.find(x => x.id === id);
+      if (c) Object.assign(c, pick, okP ? { platform: s.platform } : {});
+      else if (okP) SITE.characters.push({ platform: s.platform, id, tags: [], cover: (SITE.covers || {})[id], ...pick });
+    }
+  }
   // 포스타입 글: 시트의 '포스타입' 칸이 먼저, 없으면 site-data.js 의 postypePosts 표 (크랙은 negrita, 나머지는 holly-wow-molly 먼저)
   {
     const PP = SITE.postypePosts || {}, look = (m, c) => (m && ((c.id && m[c.id]) || m[c.name])) || '';
@@ -381,13 +396,71 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     const p = platforms[fi], list = works[fi];
     return `<div class="panel">
       <div class="row"><button class="back jua" type="button" data-go="">← 작업실로</button>
-      <h2 class="jua">${esc(p.name)}</h2><span class="muted">공개 캐릭터 ${list.length}명</span>${list.length > 1 ? sortPick() : ''}</div>
+      <h2 class="jua">${esc(p.name)}</h2><span class="muted">공개 캐릭터 ${list.length}명</span>${list.length > 1 ? sortPick() : ''}${ADM.on ? `<button class="btn jua" type="button" data-go="charnew-${fi + 1}" style="border:0;padding:8px 14px;font-size:15px;margin-left:auto">＋ 새 캐릭터</button>` : ''}</div>
       ${wipBanner(p)}
       ${list.length ? `<div class="grid">${sortedIdx(list).map(wi => [list[wi], wi]).map(([w, wi]) => `<button type="button" class="card" data-go="work-${fi + 1}-${wi + 1}">
         ${pic(w.image, tints[wi % tints.length], '대표 이미지', '1/1')}
         <b class="jua">${esc(w.name)}</b></button>`).join('')}</div>` : '<p class="muted">아직 이 플랫폼에 올린 캐릭터가 없어요.</p>'}
     </div>`;
   }
+
+  // ----- 관리자: 새 캐릭터 만들기 · 정보와 링크 고치기 (site-data.js 의 siteChars 에 저장) -----
+  function charForm(fi, wi) {
+    const w = wi >= 0 ? works[fi][wi] : null, p = platforms[fi], t = new Date();
+    const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    const dateIn = w && /^\d{4}\.\d{2}\.\d{2}$/.test(w.date || '') ? w.date.replace(/\./g, '-') : w ? '' : today;
+    const v = k => esc(w ? (k === 'tags' ? (w.tags || []).join(', ') : w[k] || '') : '');
+    const back = w ? `work-${fi + 1}-${wi + 1}` : `folder-${fi + 1}`;
+    return `<div class="panel">
+      <button class="back jua" type="button" data-go="${back}" style="align-self:flex-start">← ${esc(w ? w.name : p.name)}</button>
+      <h2 class="jua">${w ? '정보·링크 고치기' : '새 캐릭터'}</h2>
+      <form id="charform" class="charform" data-fi="${fi}" data-wi="${wi}" autocomplete="off">
+        <label>플랫폼<select name="platform">${platforms.map(x => `<option${x.name === (w ? w.platform : p.name) ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+        <label>이름 (작품 제목)<input name="name" maxlength="80" required value="${v('name')}"></label>
+        ${w ? `<p class="muted" style="margin:0">폴더 이름: <code>${esc(w.id)}</code></p>` : `<label>폴더 이름 <span class="muted" style="font-size:13px">영어 소문자·숫자·- 로 (예: kimmuoung). 그림이 이 이름 폴더에 들어가요. 나중에 못 바꿔요</span><input name="id" maxlength="40" pattern="[a-z0-9][a-z0-9_\\-]{1,39}" required placeholder="kimmuoung"></label>`}
+        <label>공개일<input name="date" type="date" value="${dateIn}"></label>
+        <label>한 줄 소개<textarea name="intro" rows="2" maxlength="400">${v('intro')}</textarea></label>
+        <label>대화 링크<input name="link" type="url" maxlength="500" placeholder="https://crack.wrtn.ai/detail/…" value="${v('link')}"></label>
+        <label>포스타입 링크 <span class="muted" style="font-size:13px">(NSFW는 여기로 버튼)</span><input name="postype" type="url" maxlength="500" placeholder="https://www.postype.com/@…/post/…" value="${v('postype')}"></label>
+        <label>태그 <span class="muted" style="font-size:13px">쉼표로 나눠요</span><input name="tags" maxlength="200" placeholder="현대물, 진짜 순애" value="${v('tags')}"></label>
+        ${w ? '<p class="muted" style="margin:0">칸을 비우면 시트에 적힌 값을 그대로 써요. 그림은 캐릭터 화면의 ＋ 그림 올리기로 올려요.</p>' : '<label>그림 <span class="muted" style="font-size:13px">여러 장 골라도 돼요. 첫 장이 대표 그림이 돼요 (SFW만)</span><input name="files" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple></label>'}
+        <div class="row"><button class="btn jua" type="submit" style="border:0">${w ? '저장하기' : '만들기'}</button><button class="small" type="button" data-go="${back}">취소</button><span id="admmsg" class="${ADM.err ? 'err' : ''}">${esc(ADM.msg || '')}</span></div>
+        ${ADM.token ? '' : '<p class="err">⚠️ 깃허브 열쇠(GITHUB_TOKEN)가 아직 없어서 저장할 수 없어요.</p>'}
+      </form>
+    </div>`;
+  }
+  async function charSubmit(form) {
+    const fi = +form.dataset.fi, wi = +form.dataset.wi, w = wi >= 0 ? works[fi][wi] : null, fd = new FormData(form);
+    const val = k => String(fd.get(k) || '').trim();
+    const c = { platform: val('platform'), name: val('name'), date: val('date').replace(/-/g, '.'), intro: val('intro'), link: val('link'), postype: val('postype'), tags: val('tags').split(/[,，]/).map(x => x.trim()).filter(Boolean) };
+    for (const k of ['link', 'postype']) if (c[k] && !/^https:\/\//.test(c[k])) { admSay((k === 'link' ? '대화 링크' : '포스타입 링크') + '는 https:// 로 시작해야 해요.', true); return; }
+    const toB64 = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = bad; r.readAsDataURL(f); });
+    let body;
+    if (w) {
+      // 바뀐 칸만 저장해요 (안 바꾼 칸은 계속 시트를 따라가요)
+      const prev = (SITE.siteChars || {})[w.id] || {}, ch = { ...prev };
+      for (const k of Object.keys(c)) { const now = k === 'tags' ? (w.tags || []).join(',') : w[k] || '', nv = k === 'tags' ? c.tags.join(',') : c[k]; if (nv !== now) ch[k] = c[k]; }
+      body = { msg: `${w.id} 정보 고침`, char: { id: w.id, ...ch } };
+    } else {
+      const id = val('id').toLowerCase();
+      if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(id)) { admSay('폴더 이름은 영어 소문자·숫자·- 로 2~40자예요.', true); return; }
+      const used = new Set([...SITE.characters, ...(SITE.hidden || [])].map(x => x.id).filter(Boolean));
+      if (used.has(id)) { admSay(`'${id}' 폴더를 쓰는 캐릭터가 이미 있어요. 다른 이름으로 해 주세요.`, true); return; }
+      const files = [...(form.files.files || [])].filter(f => /\.(png|jpe?g|webp|gif)$/i.test(f.name));
+      const add = [];
+      for (let i = 0; i < files.length; i++) { const f = files[i], ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase(); add.push({ path: `public/img/c/${id}/sfw/${String(i + 1).padStart(3, '0')}${ext}`, b64: await toB64(f) }); }
+      if (add.reduce((s, a) => s + a.b64.length, 0) > 60 * 1024 * 1024) { admSay('그림이 너무 많아요. 몇 장만 먼저 올리고 나머지는 캐릭터 화면에서 올려 주세요.', true); return; }
+      body = { msg: `새 캐릭터 ${id}`, char: { id, ...c }, add };
+      if (add.length) body.cover = { id, file: 'sfw/001.webp' };
+    }
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+    const ok = await admCommit(body, w ? '✅ 저장했어요. 1~2분 뒤 사이트에 반영돼요.' : '✅ 만들었어요. 1~2분 뒤 새로고침하면 폴더에 보여요.');
+    btn.disabled = false; if (!ok) return;
+    SITE.siteChars = SITE.siteChars || {}; SITE.siteChars[body.char.id] = (({ id, ...r }) => r)(body.char);
+    if (w) { ['name', 'date', 'intro', 'link', 'postype', 'tags'].forEach(k => { const x = c[k]; if (x !== '' && !(Array.isArray(x) && !x.length)) w[k] = x; }); }
+    else form.reset();
+  }
+  sheet.addEventListener('submit', e => { if (e.target.matches('#charform')) { e.preventDefault(); charSubmit(e.target); } });
 
   function pcCatView() {
     const names = ['로판', '케이브덕', '루모', '유니챗'];
@@ -489,7 +562,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
       return true;
     } catch (e) { if (!silent) alert('서버에 연결하지 못했어요.'); return false; }
   }
-  admCheck(true).then(ok => { if (ok && /^(work-|hidden|ask)/.test(location.hash.slice(1))) route(); });
+  admCheck(true).then(ok => { if (ok && /^(work-|hidden|ask|char|folder)/.test(location.hash.slice(1))) route(); });
   async function admLogin() {
     const pw = prompt('관리자 비밀번호'); if (!pw) return;
     ADM.pw = pw.trim(); if (await admCheck(false)) admRefresh();
@@ -540,7 +613,7 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
         ${w.intro ? `<p class="intro">${esc(w.intro)}</p>` : ''}
         <div class="row" style="justify-content:space-between">${chat ? `<a class="btn jua" href="${esc(chat)}" target="_blank" rel="noopener">${esc(p.name)}에서 대화하기</a>` : '<span></span>'}${fromTrash || !safeUrl(w.postype) ? '' : `<a class="btn jua" style="background:#3f2c22" href="${esc(safeUrl(w.postype))}" target="_blank" rel="noopener" title="포스타입에서 성인인증 후 볼 수 있어요">NSFW는 여기로 →</a>`}</div></div></div>
       <section id="assets" style="display:flex;flex-direction:column;gap:14px;border-top:2px dashed var(--line);padding-top:22px;--cols:${colsNow()}">
-        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}${isH || fromTrash ? '' : ADM.on ? '<span class="muted" style="font-size:13px">🔓 관리 중</span>' : ''}</div>
+        <div class="row" style="justify-content:space-between"><div class="row" style="gap:10px"><h3 class="jua" style="margin:0;font-size:26px">에셋</h3><span class="muted">${n ? n + '장' : '아직 올린 에셋이 없어요'}</span>${n > 1 ? `<button class="small" type="button" data-zipall>⬇ 전체 받기 (zip)</button><span class="muted" id="zipmsg"></span>` : ''}${isH || fromTrash ? '' : ADM.on ? `<span class="muted" style="font-size:13px">🔓 관리 중</span>${w.id ? `<button class="small" type="button" data-go="charedit-${fi + 1}-${wi + 1}">✏️ 정보·링크 고치기</button>` : ''}` : ''}</div>
           <div class="colpick jua" role="group" aria-label="한 줄에 몇 장씩 볼까요"><span class="muted">한 줄에</span>${[1, 2, 3, 4].map(k => `<button type="button" data-cols="${k}" aria-pressed="${k === colsNow()}">${k}</button>`).join('')}</div></div>
         <div class="gtabs jua" role="group" aria-label="에셋 분류"><button type="button" data-grp="-1" aria-pressed="true">전체 ${n}</button>${(w.groups || []).map((g, gi) => (g.key !== 'sfw' && !g.items.length && !ADM.on ? '' : `<button type="button" data-grp="${gi}" aria-pressed="false">${esc(g.name)} ${g.items.length}</button>`)).join('')}</div>
         ${ADM.on && !isH && !fromTrash ? (w.id ? `<div class="admbar" id="admbar"><button class="btn jua" type="button" data-aup style="border:0;padding:8px 14px;font-size:15px">＋ 그림 올리기</button><span class="muted">지금 고른 분류(전체면 SFW)에 올라가요 · 여기로 끌어 놓아도 돼요 · 1~2분 뒤 사이트에 반영돼요</span><input type="file" id="aupfile" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden><span id="admmsg" class="${ADM.err ? 'err' : ''}">${esc(ADM.msg || '')}</span>${ADM.token ? '' : '<span class="err" style="width:100%">⚠️ 깃허브 열쇠(GITHUB_TOKEN)가 아직 없어서 바꿀 수 없어요.</span>'}</div>` : '<p class="muted" style="margin:0">⚠️ 이 캐릭터는 시트에 에셋id가 없어서 그림을 올릴 수 없어요. 시트에 에셋id를 먼저 적어 주세요.</p>') : ''}
@@ -903,6 +976,8 @@ button.wip{cursor:pointer;transition:transform .15s}button.wip:hover{transform:t
     let m;
     if ((m = h.match(/^folder-(\d)$/)) && platforms[m[1] - 1]) {
       sheet.innerHTML = folderView(m[1] - 1);
+    } else if (ADM.on && (((m = h.match(/^charnew-(\d)$/)) && platforms[m[1] - 1]) || ((m = h.match(/^charedit-(\d)-(\d+)$/)) && works[m[1] - 1] && works[m[1] - 1][m[2] - 1]))) {
+      sheet.innerHTML = charForm(m[1] - 1, m[2] ? m[2] - 1 : -1);
     } else if (h === 'hidden') {
       sheet.innerHTML = hiddenView();
     } else if (h === 'ask') {
